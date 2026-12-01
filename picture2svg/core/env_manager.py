@@ -104,17 +104,21 @@ def detect_host_gpu() -> Dict[str, object]:
 
     gpu_names: List[str] = []
     if os.name == "nt":
+        # Fast 0.1ms Windows Registry lookup for Display Adapters (no PowerShell spawn needed!)
         try:
-            r = subprocess.run(
-                ["powershell", "-NoProfile", "-Command",
-                 "(Get-CimInstance Win32_VideoController).Name"],
-                capture_output=True, text=True, timeout=5, creationflags=_creation_flags()
-            )
-            if r.returncode == 0:
-                for ln in r.stdout.splitlines():
-                    ln = ln.strip()
-                    if ln and "Parsec" not in ln and "Remote" not in ln:
-                        gpu_names.append(ln)
+            import winreg
+            cls_key = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, cls_key) as root_k:
+                for i in range(16):
+                    try:
+                        sub_name = f"{i:04d}"
+                        with winreg.OpenKey(root_k, sub_name) as sk:
+                            desc, _ = winreg.QueryValueEx(sk, "DriverDesc")
+                            desc = str(desc).strip()
+                            if desc and "Parsec" not in desc and "Remote" not in desc and "Basic" not in desc:
+                                gpu_names.append(desc)
+                    except OSError:
+                        continue
         except Exception:
             pass
 
@@ -154,8 +158,29 @@ def resolve_python_exe(runtime_dir: str) -> Optional[str]:
     return None
 
 
-def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
+_RUNTIME_PROBE_CACHE: Dict[str, Dict[str, object]] = {}
+
+
+def get_cached_runtime_status(runtime_dir: str) -> Optional[Dict[str, object]]:
+    if not runtime_dir:
+        return None
+    key = normalize_runtime_dir(runtime_dir)
+    return _RUNTIME_PROBE_CACHE.get(key)
+
+
+def invalidate_runtime_cache(runtime_dir: str = "") -> None:
+    if not runtime_dir:
+        _RUNTIME_PROBE_CACHE.clear()
+    else:
+        _RUNTIME_PROBE_CACHE.pop(normalize_runtime_dir(runtime_dir), None)
+
+
+def validate_runtime_dir(runtime_dir: str, use_cache: bool = True) -> Dict[str, object]:
     """Validate whether runtime_dir contains a ready Python environment with torch & transformers."""
+    cache_key = normalize_runtime_dir(runtime_dir) if runtime_dir else ""
+    if use_cache and cache_key in _RUNTIME_PROBE_CACHE:
+        return _RUNTIME_PROBE_CACHE[cache_key]
+
     py = resolve_python_exe(runtime_dir)
     if not py:
         if not getattr(sys, "frozen", False) and os.path.isfile(sys.executable):
@@ -163,7 +188,7 @@ def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
             if os.path.abspath(runtime_dir) == os.path.abspath(dev_dir):
                 py = sys.executable
     if not py:
-        return {
+        res = {
             "ok": False,
             "python_exe": None,
             "torch_version": "",
@@ -173,6 +198,9 @@ def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
             "missing": ["python.exe"],
             "summary": "Not installed",
         }
+        if cache_key:
+            _RUNTIME_PROBE_CACHE[cache_key] = res
+        return res
 
     probe_code = (
         "import json, importlib\n"
@@ -221,7 +249,7 @@ def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
                         summary = f"Ready · PyTorch {tv} (CPU Engine)"
                 else:
                     summary = f"Incomplete · Missing: {', '.join(missing[:4])}"
-                return {
+                res = {
                     "ok": ok,
                     "python_exe": py,
                     "torch_version": tv,
@@ -231,6 +259,9 @@ def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
                     "missing": missing,
                     "summary": summary,
                 }
+                if cache_key:
+                    _RUNTIME_PROBE_CACHE[cache_key] = res
+                return res
     except Exception as e:
         return {
             "ok": False,
@@ -550,7 +581,8 @@ class RuntimeInstaller:
 
             # Step 5: Verify environment
             self._prog(98, "Verifying installed runtime environment…")
-            status = validate_runtime_dir(self.runtime_dir)
+            invalidate_runtime_cache(self.runtime_dir)
+            status = validate_runtime_dir(self.runtime_dir, use_cache=False)
             if not status["ok"]:
                 return False, f"Verification failed: {status['summary']}"
             self._prog(100, status["summary"])

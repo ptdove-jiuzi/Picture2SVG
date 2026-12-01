@@ -8,6 +8,7 @@ from PySide6.QtGui import QCursor, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStatusBar,
     QToolButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -127,6 +129,31 @@ class AiNameThread(QThread):
             import traceback
             traceback.print_exc()
             self.failed.emit(str(e))
+
+
+class TempHelpButton(QToolButton):
+    """Circular '!' badge that pops up the temperature recommendation tooltip immediately on mouse hover."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setText("!")
+        self.setFixedSize(22, 22)
+        self.setCursor(Qt.WhatsThisCursor)
+        self.setStyleSheet(
+            "QToolButton { background:#1E293B; color:#FBBF24; border:1.5px solid #F59E0B; "
+            "border-radius:11px; font-weight:900; font-size:13px; padding:0px; }"
+            "QToolButton:hover { background:#F59E0B; color:#0B0F19; border-color:#FDE047; }"
+        )
+        self.clicked.connect(self._show_instant_tip)
+
+    def _show_instant_tip(self):
+        tip = tr("temp_guide_tooltip")
+        self.setToolTip(tip)
+        QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()), tip, self)
+
+    def enterEvent(self, event):
+        self._show_instant_tip()
+        super().enterEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -272,6 +299,39 @@ class MainWindow(QMainWindow):
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_split)
         hl.addWidget(self.btn_stop)
+
+        # ---- Quick Temperature Control + '!' Hover Guide Badge ----
+        temp_wrap = QWidget()
+        temp_wrap.setObjectName("TempWrap")
+        temp_wrap.setAttribute(Qt.WA_StyledBackground, True)
+        temp_wrap.setStyleSheet(
+            "QWidget#TempWrap { background:#161F33; border:1px solid #263554; border-radius:7px; }"
+        )
+        tl = QHBoxLayout(temp_wrap)
+        tl.setContentsMargins(8, 3, 6, 3)
+        tl.setSpacing(5)
+
+        self.lbl_toolbar_temp = QLabel()
+        self.lbl_toolbar_temp.setStyleSheet("color:#93C5FD; font-size:11.5px; font-weight:700; border:none;")
+        tl.addWidget(self.lbl_toolbar_temp)
+
+        self.main_temp_spin = QDoubleSpinBox()
+        self.main_temp_spin.setRange(0.0, 1.0)
+        self.main_temp_spin.setSingleStep(0.05)
+        self.main_temp_spin.setDecimals(2)
+        self.main_temp_spin.setFixedWidth(62)
+        self.main_temp_spin.setValue(float(SETTINGS.get("temperature", 0.0)))
+        self.main_temp_spin.setStyleSheet(
+            "QDoubleSpinBox { background:#0F172A; color:#F8FAFC; border:1px solid #334155; "
+            "border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; }"
+            "QDoubleSpinBox:focus { border-color:#38BDF8; }"
+        )
+        self.main_temp_spin.valueChanged.connect(self._on_main_temp_changed)
+        tl.addWidget(self.main_temp_spin)
+
+        self.btn_temp_help = TempHelpButton(temp_wrap)
+        tl.addWidget(self.btn_temp_help)
+        hl.addWidget(temp_wrap)
 
         sep2 = QFrame()
         sep2.setFrameShape(QFrame.VLine)
@@ -556,6 +616,9 @@ class MainWindow(QMainWindow):
         self.btn_start.setToolTip(tr("start_split_tip"))
         self.btn_stop.setText(tr("stop_split"))
         self.btn_stop.setToolTip(tr("stop_split_tip"))
+        self.lbl_toolbar_temp.setText(tr("toolbar_temp"))
+        self.main_temp_spin.setToolTip(tr("temp_guide_tooltip"))
+        self.btn_temp_help.setToolTip(tr("temp_guide_tooltip"))
         self.btn_ai.setText(tr("ai_naming"))
         self.btn_ai.setToolTip(tr("ai_naming_tip"))
         self.btn_export.setText(tr("export"))
@@ -1022,9 +1085,17 @@ class MainWindow(QMainWindow):
         self.status_label.setText(tr("exp_fail_title"))
         QMessageBox.warning(self, tr("exp_fail_title"), str(err))
 
+    def _on_main_temp_changed(self, val: float):
+        SETTINGS["temperature"] = round(float(val), 2)
+        SETTINGS.save()
+
     # --------------------------------------------------------------- settings
     def open_settings(self, initial_tab: int = 0):
         from picture2svg.ui.settings_dialog import SettingsDialog
         dlg = SettingsDialog(SETTINGS, self, initial_tab=initial_tab, bridge=self.bridge)
         if dlg.exec():
+            # Sync external temperature spinbox if user changed temperature inside Settings
+            self.main_temp_spin.blockSignals(True)
+            self.main_temp_spin.setValue(float(SETTINGS.get("temperature", 0.0)))
+            self.main_temp_spin.blockSignals(False)
             self._update_start_state()

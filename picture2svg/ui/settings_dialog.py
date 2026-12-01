@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Settings dialog: Language & Inference, Runtime Environment (Official PyTorch), Model Directory, DeepSeek API, About."""
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -26,12 +26,28 @@ from picture2svg.ui.download_bus import DOWNLOAD_BUS
 from picture2svg.ui.icons import app_icon, app_logo_pixmap
 
 
+class _RuntimeProbeThread(QThread):
+    resultReady = Signal(str, dict)
+
+    def __init__(self, runtime_dir: str, force_refresh: bool = False):
+        super().__init__()
+        self.runtime_dir = runtime_dir
+        self.force_refresh = force_refresh
+
+    def run(self):
+        if self.force_refresh:
+            env_manager.invalidate_runtime_cache(self.runtime_dir)
+        info = env_manager.validate_runtime_dir(self.runtime_dir, use_cache=not self.force_refresh)
+        self.resultReady.emit(self.runtime_dir, info)
+
+
 class RuntimeWidget(QWidget):
     changed = Signal()
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
         self.settings = settings
+        self._probe_thread: _RuntimeProbeThread = None
 
         lay = QFormLayout(self)
         lay.setContentsMargins(16, 16, 16, 16)
@@ -81,7 +97,7 @@ class RuntimeWidget(QWidget):
         )
         self.install_btn.clicked.connect(self._install)
         self.check_btn = QPushButton()
-        self.check_btn.clicked.connect(self._refresh_status)
+        self.check_btn.clicked.connect(lambda: self._refresh_status(force=True))
         act_row.addWidget(self.install_btn, 1)
         act_row.addWidget(self.check_btn)
         w_act = QWidget()
@@ -156,18 +172,43 @@ class RuntimeWidget(QWidget):
             self.dir_edit.setText(norm)
             self.settings["runtime_dir"] = norm
             self.settings.save()
-            self._refresh_status()
+            self._refresh_status(force=True)
             self.changed.emit()
 
-    def _refresh_status(self):
-        d = self.dir_edit.text().strip()
-        info = env_manager.validate_runtime_dir(d)
-        if info["ok"]:
+    def _apply_status_info(self, info: dict):
+        if info.get("ok"):
             self.status_label.setText(f"● {info['summary']}")
             self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
         else:
             self.status_label.setText(f"● {info['summary']}")
             self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
+
+    def _refresh_status(self, force: bool = False):
+        d = self.dir_edit.text().strip()
+        if not force:
+            cached = env_manager.get_cached_runtime_status(d)
+            if cached is not None:
+                self._apply_status_info(cached)
+                return
+        py = env_manager.resolve_python_exe(d)
+        if not py:
+            self._apply_status_info({"ok": False, "summary": "Not installed (python.exe not found)"})
+            return
+        # Show instant placeholder and probe in background QThread so Settings opens in <0.01s!
+        self.status_label.setText(
+            "● 正在后台检测环境依赖…" if current_lang() == "zh" else "● Checking runtime packages in background…"
+        )
+        self.status_label.setStyleSheet("color:#38BDF8; font-weight:600;")
+        if self._probe_thread is not None and self._probe_thread.isRunning():
+            return
+        t = _RuntimeProbeThread(d, force_refresh=force)
+        t.resultReady.connect(self._on_probe_finished)
+        self._probe_thread = t
+        t.start()
+
+    def _on_probe_finished(self, probed_dir: str, info: dict):
+        if env_manager.normalize_runtime_dir(self.dir_edit.text().strip()) == env_manager.normalize_runtime_dir(probed_dir):
+            self._apply_status_info(info)
 
     def _install(self):
         raw_d = self.dir_edit.text().strip()

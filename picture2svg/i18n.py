@@ -39,6 +39,17 @@ STRINGS = {
         "start_split_tip": "Convert image to layered SVG using Unlimited-SVG (Ctrl+R)",
         "stop_split": "Stop",
         "stop_split_tip": "Stop generation and keep partial SVG layers",
+        "toolbar_temp": "Temp:",
+        "temp_guide_tooltip": (
+            "<div style='padding:4px 2px; line-height:1.45;'>"
+            "<b style='color:#38BDF8; font-size:13px;'>Official Sampling Temperature Guide</b><br>"
+            "• <b style='color:#FDE047;'>0.00 (Greedy Default)</b>: Deterministic output, highest geometric precision.<br>"
+            "• <b style='color:#34D399;'>0.00 – 0.30</b>: Best for <b>CAD, diagrams, flowcharts, icons, logos &amp; small text</b> "
+            "(preserves crisp lines and exact coordinates).<br>"
+            "• <b style='color:#C084FC;'>0.50 – 0.80</b>: Best for <b>natural scenes, photos &amp; complex illustrations</b> "
+            "(prevents repetitive loops and produces richer, varied strokes)."
+            "</div>"
+        ),
         "ai_naming": "AI Layer Naming",
         "ai_naming_tip": "Auto-organize & name layers via DeepSeek API",
         "export": "Export",
@@ -248,6 +259,17 @@ STRINGS = {
         "start_split_tip": "使用 Unlimited-SVG 将图片重绘为分层 SVG (Ctrl+R)",
         "stop_split": "停止",
         "stop_split_tip": "停止生成并保留当前已生成的 SVG 图层",
+        "toolbar_temp": "模型温度:",
+        "temp_guide_tooltip": (
+            "<div style='padding:4px 2px; line-height:1.5;'>"
+            "<b style='color:#38BDF8; font-size:13px;'>官方模型温度 (Temperature) 调节建议</b><br>"
+            "• <b style='color:#FDE047;'>0.00（默认贪心模式）</b>：完全确定性输出，几何精度最高。<br>"
+            "• <b style='color:#34D399;'>0.00 ~ 0.30</b>：适合 <b>CAD 图纸、图表、流程图、Logo、图标与带文字图片</b>"
+            "（保持线条笔直、几何与文字坐标精确）。<br>"
+            "• <b style='color:#C084FC;'>0.50 ~ 0.80</b>：适合 <b>自然风景、实拍照片、人物与复杂插画</b>"
+            "（避免重复死循环，让矢量笔触和色块更自然丰富）。"
+            "</div>"
+        ),
         "ai_naming": "AI 图层命名",
         "ai_naming_tip": "通过 DeepSeek API 自动为图层命名与编排分组",
         "export": "导出",
