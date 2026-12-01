@@ -19,6 +19,7 @@ hidden = [
     "picture2svg.ui.download_bus",
     "picture2svg.core.env_manager",
     "picture2svg.core.hw_probe",
+    "picture2svg.core.diagnostics",
 ]
 
 datas = [

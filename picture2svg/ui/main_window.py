@@ -1025,6 +1025,6 @@ class MainWindow(QMainWindow):
     # --------------------------------------------------------------- settings
     def open_settings(self, initial_tab: int = 0):
         from picture2svg.ui.settings_dialog import SettingsDialog
-        dlg = SettingsDialog(SETTINGS, self, initial_tab=initial_tab)
+        dlg = SettingsDialog(SETTINGS, self, initial_tab=initial_tab, bridge=self.bridge)
         if dlg.exec():
             self._update_start_state()

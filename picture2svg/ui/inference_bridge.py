@@ -4,13 +4,16 @@
 In the lightweight single-file Picture2SVG.exe architecture, the GUI executable
 does NOT bundle multi-gigabyte PyTorch/CUDA DLLs. Instead, it launches the
 user's configured Runtime Environment python.exe (installed via Settings ->
-Runtime Environment from official python.org & pytorch.org links) and passes
-the bundled `worker_src` directory on PYTHONPATH.
+Runtime Environment from official python.org & pytorch.org links) and injects
+the bundled `worker_src` directory directly into `sys.path` via `-c` (which
+works even under Windows Embeddable Python where `python312._pth` ignores
+the `PYTHONPATH` environment variable).
 """
 import json
 import os
 import sys
 import time
+from typing import List
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
@@ -44,6 +47,7 @@ class InferenceBridge(QObject):
         self._proc: QProcess = None
         self._next_id = 1
         self._loaded = False
+        self._loading = False
         self._busy = False
         self._device_info = ""
         self._buffer = b""
@@ -58,14 +62,36 @@ class InferenceBridge(QObject):
         self._aborting = False
         self._killing_for_abort = False
 
+        # Diagnostic telemetry buffers (read by Settings -> Diagnostics)
+        self.stderr_lines: List[str] = []
+        self.event_history: List[str] = []
+        self.last_stage: str = "idle"
+        self.last_error: str = ""
+        self.last_exit_code: int = 0
+        self.worker_cmd_used: List[str] = []
+
+    def _record_event(self, text: str):
+        ts = time.strftime("%H:%M:%S")
+        self.event_history.append(f"[{ts}] {text}")
+        if len(self.event_history) > 300:
+            self.event_history = self.event_history[-300:]
+
     # -- process management -------------------------------------------------
     def _worker_cmd(self):
+        root = _worker_pythonpath()
+        # Use `-c "import sys; sys.path.insert(0, ...)"` instead of `-m` so that
+        # Windows Embeddable Python (which has python312._pth and ignores PYTHONPATH)
+        # always locates `picture2svg.core.worker` reliably.
+        boot = (
+            f"import sys; sys.path.insert(0, {root!r}); "
+            "from picture2svg.core.worker import main; main()"
+        )
         rt_dir = SETTINGS.get("runtime_dir", "")
         py_exe = resolve_python_exe(rt_dir)
         if py_exe:
-            return [py_exe, "-u", "-m", "picture2svg.core.worker"]
+            return [py_exe, "-u", "-c", boot]
         if not getattr(sys, "frozen", False):
-            return [sys.executable, "-u", "-m", "picture2svg.core.worker"]
+            return [sys.executable, "-u", "-c", boot]
         return []
 
     def is_running(self) -> bool:
@@ -78,19 +104,23 @@ class InferenceBridge(QObject):
     def is_busy(self) -> bool:
         return self._busy
 
-    def ensure_started(self, idle_min: int = 15):
+    def ensure_started(self, idle_min: int = 15) -> bool:
         self._idle_min = idle_min
         self._restart_idle_timer()
         cur_rt = SETTINGS.get("runtime_dir", "")
         if self.is_running() and self._active_runtime_dir == cur_rt:
-            return
+            return True
         if self.is_running():
             self.quit_worker()
 
         cmd = self._worker_cmd()
+        self.worker_cmd_used = list(cmd)
         if not cmd:
-            self.loadError.emit("Runtime Environment not configured. Please install it in Settings -> Runtime Environment.")
-            return
+            err = "Runtime Environment not configured. Please install it in Settings -> Runtime Environment."
+            self.last_error = err
+            self._record_event(f"ERROR: {err}")
+            self.loadError.emit(err)
+            return False
 
         root = _worker_pythonpath()
         env = QProcessEnvironment.systemEnvironment()
@@ -98,8 +128,12 @@ class InferenceBridge(QObject):
         if root not in py_path:
             env.insert("PYTHONPATH", (root + os.pathsep + py_path) if py_path else root)
         env.insert("PYTHONIOENCODING", "utf-8")
+        env.insert("PYTHONUNBUFFERED", "1")
         env.insert("HF_HUB_OFFLINE", "1")
+        env.insert("P2SVG_PARENT_PID", str(os.getpid()))
 
+        self.stderr_lines.clear()
+        self._buffer = b""
         proc = QProcess(self)
         proc.setProcessEnvironment(env)
         proc.setProcessChannelMode(QProcess.SeparateChannels)
@@ -108,32 +142,60 @@ class InferenceBridge(QObject):
         proc.finished.connect(self._on_finished)
 
         def _on_proc_error(err):
-            try:
-                self.workerGone.emit(True)
-            except RuntimeError:
-                pass
+            self._record_event(f"QProcess errorOccurred: {err}")
 
         proc.errorOccurred.connect(_on_proc_error)
         program = cmd[0]
         args = cmd[1:]
         proc.setWorkingDirectory(root)
+        self._record_event(f"Starting worker: {program}")
         proc.start(program, args)
         self._proc = proc
         self._active_runtime_dir = cur_rt
+        if not proc.waitForStarted(6000):
+            err = f"Failed to start Python worker process:\n{program}"
+            self.last_error = err
+            self._record_event(f"ERROR: {err}")
+            self.loadError.emit(err)
+            return False
+        self._record_event(f"Worker started (PID={proc.processId()})")
+        return True
 
     def quit_worker(self):
+        self._loading = False
         if self.is_running():
             self._send({"cmd": "quit", "id": self._alloc_id()})
-        QTimer.singleShot(300, self._kill_worker)
+        self._kill_tree()
 
     def _kill_worker(self):
+        self._kill_tree()
+
+    def _kill_tree(self):
+        """Kill the entire worker process tree (including uv launcher child processes) on Windows."""
+        if not self._proc:
+            return
+        pid = int(self._proc.processId() or 0)
+        if pid > 0 and os.name == "nt":
+            try:
+                import subprocess
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(pid)],
+                    capture_output=True,
+                    timeout=4,
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+            except Exception:
+                pass
         if self.is_running():
-            self._proc.kill()
+            try:
+                self._proc.kill()
+            except Exception:
+                pass
 
     def _on_idle(self):
         if not self.is_running():
             return
-        if self._busy:
+        if self._busy or self._loading:
             self._restart_idle_timer()
             return
         self._loaded = False
@@ -159,6 +221,7 @@ class InferenceBridge(QObject):
             return
         data = (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
         self._proc.write(data)
+        self._proc.waitForBytesWritten(1000)
 
     def _on_stdout(self):
         if not self._proc:
@@ -180,12 +243,20 @@ class InferenceBridge(QObject):
         event = msg.get("event")
 
         if event == "load_stage":
-            self.loadStage.emit(str(msg.get("stage", "")), str(msg.get("detail", "")))
+            st = str(msg.get("stage", ""))
+            dt = str(msg.get("detail", ""))
+            self.last_stage = f"load:{st} ({dt})"
+            self._record_event(f"load_stage: {st} | {dt}")
+            self.loadStage.emit(st, dt)
         elif event == "stage":
-            self.inferStage.emit(str(msg.get("stage", "")))
+            st = str(msg.get("stage", ""))
+            self.last_stage = f"infer:{st}"
+            self._record_event(f"infer_stage: {st}")
+            self.inferStage.emit(st)
         elif event == "delta":
             self._infer_tokens = int(msg.get("tokens", 0) or 0)
             self._infer_text = str(msg.get("text", ""))
+            self.last_stage = f"decoding ({self._infer_tokens} tokens)"
             self.inferDelta.emit(self._infer_text,
                                  self._infer_tokens,
                                  float(msg.get("rate", 0.0)),
@@ -193,6 +264,8 @@ class InferenceBridge(QObject):
         elif event == "done":
             self._busy = False
             self._aborting = False
+            self.last_stage = f"done (tokens={msg.get('tokens')}, aborted={msg.get('aborted')})"
+            self._record_event(self.last_stage)
             self._touch()
             payload = {k: msg.get(k) for k in
                        ("text", "tokens", "elapsed", "aborted")}
@@ -200,12 +273,19 @@ class InferenceBridge(QObject):
         elif event == "error":
             self._busy = False
             self._aborting = False
+            err = str(msg.get("error", "unknown"))
+            self.last_error = err
+            self.last_stage = f"infer_error: {err}"
+            self._record_event(f"ERROR: {err}")
             self._touch()
-            self.inferError.emit(str(msg.get("error", "unknown")))
+            self.inferError.emit(err)
         elif "ok" in msg:
             if msg.get("ok") and ("device" in msg):
+                self._loading = False
                 self._loaded = True
                 self._device_info = f"{msg.get('device')} · {msg.get('ram_mb', 0):.0f}MB"
+                self.last_stage = f"model_ready ({self._device_info}, {msg.get('load_seconds', 0)}s)"
+                self._record_event(self.last_stage)
                 self.loadDone.emit({
                     "device": msg.get("device"),
                     "ram_mb": msg.get("ram_mb"),
@@ -213,23 +293,46 @@ class InferenceBridge(QObject):
                 })
             elif not msg.get("ok") and "error" in msg \
                     and msg.get("id") == getattr(self, "_load_id", ""):
-                self.loadError.emit(str(msg["error"]))
+                self._loading = False
+                err = str(msg["error"])
+                self.last_error = err
+                self.last_stage = f"load_error: {err}"
+                self._record_event(f"LOAD_ERROR: {err}")
+                self.loadError.emit(err)
 
     def _on_stderr(self):
-        if self._proc:
-            _ = bytes(self._proc.readAllStandardError())
+        if not self._proc:
+            return
+        raw = bytes(self._proc.readAllStandardError()).decode("utf-8", "replace")
+        for ln in raw.splitlines():
+            ln_s = ln.rstrip()
+            if ln_s:
+                self.stderr_lines.append(ln_s)
+                if len(self.stderr_lines) > 400:
+                    self.stderr_lines = self.stderr_lines[-400:]
 
-    def _on_finished(self):
+    def _on_finished(self, exit_code: int = 0, exit_status=None):
+        # Drain any remaining stdout/stderr bytes before closing
+        self._on_stdout()
+        self._on_stderr()
+        self.last_exit_code = int(exit_code or 0)
         killed_on_abort = self._killing_for_abort
+        was_loading = self._loading
         was_busy = self._busy
-        crashed = self._loaded and not killed_on_abort
+        crashed = (was_loading or was_busy or self._loaded) and not killed_on_abort
+
+        self._loading = False
         self._loaded = False
         self._busy = False
         self._proc = None
         self._killing_for_abort = False
+
+        self._record_event(
+            f"Worker exited (code={self.last_exit_code}, was_loading={was_loading}, "
+            f"was_busy={was_busy}, killed_on_abort={killed_on_abort})"
+        )
+
         if killed_on_abort and was_busy:
-            # Stopped during vision prefill: nothing was produced yet, so report
-            # an immediate, clean abort instead of an empty completion.
             self._aborting = False
             try:
                 self.inferDone.emit({
@@ -240,6 +343,28 @@ class InferenceBridge(QObject):
                 })
             except RuntimeError:
                 pass
+            return
+
+        if was_loading:
+            tail = "\n".join(self.stderr_lines[-20:]) if self.stderr_lines else f"Worker exited with code {self.last_exit_code}"
+            err_msg = f"Worker exited during model load (code {self.last_exit_code}):\n\n{tail}"
+            self.last_error = err_msg
+            try:
+                self.loadError.emit(err_msg)
+            except RuntimeError:
+                pass
+            return
+
+        if was_busy:
+            tail = "\n".join(self.stderr_lines[-20:]) if self.stderr_lines else f"Worker exited with code {self.last_exit_code}"
+            err_msg = f"Worker exited during inference (code {self.last_exit_code}):\n\n{tail}"
+            self.last_error = err_msg
+            try:
+                self.inferError.emit(err_msg)
+            except RuntimeError:
+                pass
+            return
+
         try:
             self.workerGone.emit(crashed)
         except RuntimeError:
@@ -248,13 +373,18 @@ class InferenceBridge(QObject):
     # -- requests -----------------------------------------------------------
     def ping(self):
         if not self.is_running():
-            self.ensure_started()
+            if not self.ensure_started():
+                return
         self._send({"cmd": "ping", "id": self._alloc_id()})
 
     def load(self, model_dir: str, device: str, precision: str,
              threads: int, low_mem: bool):
-        self.ensure_started()
+        if not self.ensure_started():
+            return
+        self._loading = True
         self._load_id = self._alloc_id()
+        self.last_stage = "loading_requested"
+        self._record_event(f"Sending load command (device={device}, precision={precision})")
         self._send({
             "cmd": "load",
             "id": self._load_id,
@@ -275,6 +405,8 @@ class InferenceBridge(QObject):
         self._infer_started_at = time.time()
         self._infer_tokens = 0
         self._infer_text = ""
+        self.last_stage = f"infer_requested (res={resolution}, max_tokens={max_new_tokens})"
+        self._record_event(self.last_stage)
         self._touch()
         self._send({
             "cmd": "infer",
@@ -286,17 +418,10 @@ class InferenceBridge(QObject):
         })
 
     def abort(self):
-        """Stop the current generation.
-
-        During decoding the worker honours this within one token. During the
-        vision prefill phase (which can take ~60 s on CPU) no stopping check can
-        run, so if no token has been produced after a short grace period we
-        terminate the worker process; nothing has been generated yet, so this
-        loses no work and the next run reloads the model in ~2 s.
-        """
         if not self.is_running():
             return
         self._aborting = True
+        self._record_event("Abort requested by user")
         self._send({"cmd": "abort", "id": self._alloc_id()})
         if self._infer_tokens == 0:
             QTimer.singleShot(1500, self._force_stop_if_still_prefilling)
@@ -304,7 +429,7 @@ class InferenceBridge(QObject):
     def _force_stop_if_still_prefilling(self):
         if self._busy and self._aborting and self._infer_tokens == 0 and self.is_running():
             self._killing_for_abort = True
-            self._proc.kill()
+            self._kill_tree()
 
     def device_info(self) -> str:
         return self._device_info

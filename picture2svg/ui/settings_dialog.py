@@ -356,12 +356,112 @@ class ModelWidget(QWidget):
         self.changed.emit()
 
 
+class DiagnosticsWidget(QWidget):
+    """One-click diagnostic report generator & viewer tab."""
+
+    def __init__(self, bridge=None, parent=None):
+        super().__init__(parent)
+        self.bridge = bridge
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(10)
+
+        self.hint_label = QLabel()
+        self.hint_label.setWordWrap(True)
+        self.hint_label.setStyleSheet("color:#94A3B8; font-size:12px;")
+        lay.addWidget(self.hint_label)
+
+        btn_row = QHBoxLayout()
+        self.btn_gen = QPushButton()
+        self.btn_gen.setStyleSheet(
+            "QPushButton { background:#0284C7; color:#FFFFFF; border:1px solid #38BDF8; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            "QPushButton:hover { background:#0369A1; }"
+        )
+        self.btn_gen.clicked.connect(self.generate)
+
+        self.btn_copy = QPushButton()
+        self.btn_copy.clicked.connect(self.copy_report)
+
+        self.btn_save = QPushButton()
+        self.btn_save.clicked.connect(self.save_report)
+
+        btn_row.addWidget(self.btn_gen, 1)
+        btn_row.addWidget(self.btn_copy)
+        btn_row.addWidget(self.btn_save)
+        lay.addLayout(btn_row)
+
+        self.status_label = QLabel("")
+        self.status_label.setStyleSheet("color:#34D399; font-size:11.5px; font-weight:600;")
+        lay.addWidget(self.status_label)
+
+        self.text_box = QPlainTextEdit()
+        self.text_box.setReadOnly(True)
+        self.text_box.setStyleSheet(
+            "QPlainTextEdit { background:#0B0F19; color:#E2E8F0; border:1px solid #1E293B; "
+            "border-radius:6px; font-family:Consolas, 'Courier New', monospace; font-size:11.5px; padding:8px; }"
+        )
+        lay.addWidget(self.text_box, 1)
+
+        self.retranslate()
+
+    def retranslate(self):
+        self.hint_label.setText(tr("diag_hint"))
+        self.btn_gen.setText(tr("btn_gen_diag"))
+        self.btn_copy.setText(tr("btn_copy_diag"))
+        self.btn_save.setText(tr("btn_save_diag"))
+
+    def generate(self):
+        from picture2svg.core.diagnostics import generate_diagnostic_report
+        self.status_label.setText("Generating diagnostic report…")
+        QApplication_instance = None
+        try:
+            from PySide6.QtWidgets import QApplication as _QA
+            QApplication_instance = _QA.instance()
+            if QApplication_instance:
+                QApplication_instance.processEvents()
+        except Exception:
+            pass
+        report = generate_diagnostic_report(bridge=self.bridge, download_bus=DOWNLOAD_BUS)
+        self.text_box.setPlainText(report)
+        self.copy_report()
+
+    def copy_report(self):
+        txt = self.text_box.toPlainText().strip()
+        if not txt:
+            from picture2svg.core.diagnostics import generate_diagnostic_report
+            txt = generate_diagnostic_report(bridge=self.bridge, download_bus=DOWNLOAD_BUS)
+            self.text_box.setPlainText(txt)
+        try:
+            from PySide6.QtGui import QGuiApplication
+            cb = QGuiApplication.clipboard()
+            if cb is not None:
+                cb.setText(txt)
+                self.status_label.setText(tr("diag_copied"))
+        except Exception as e:
+            self.status_label.setText(str(e))
+
+    def save_report(self):
+        txt = self.text_box.toPlainText().strip()
+        if not txt:
+            self.generate()
+            txt = self.text_box.toPlainText().strip()
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Diagnostic Report", "Picture2SVG_Diagnostic_Report.txt", "Text Files (*.txt)"
+        )
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(txt)
+            self.status_label.setText(f"● Saved: {path}")
+
+
 class SettingsDialog(QDialog):
-    def __init__(self, settings, parent=None, initial_tab: int = 0):
+    def __init__(self, settings, parent=None, initial_tab: int = 0, bridge=None):
         super().__init__(parent)
         self.settings = settings
+        self.bridge = bridge if bridge is not None else getattr(parent, "bridge", None)
         self.setWindowIcon(app_icon())
-        self.resize(700, 560)
+        self.resize(740, 580)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._inference_tab(), "")
@@ -370,6 +470,8 @@ class SettingsDialog(QDialog):
         self.model_widget = ModelWidget(settings)
         self.tabs.addTab(self.model_widget, "")
         self.tabs.addTab(self._api_tab(), "")
+        self.diag_widget = DiagnosticsWidget(bridge=self.bridge)
+        self.tabs.addTab(self.diag_widget, "")
         self.tabs.addTab(self._about_tab(), "")
 
         btns = QHBoxLayout()
@@ -568,7 +670,8 @@ class SettingsDialog(QDialog):
         self.tabs.setTabText(1, tr("tab_env"))
         self.tabs.setTabText(2, tr("tab_model"))
         self.tabs.setTabText(3, tr("tab_api"))
-        self.tabs.setTabText(4, tr("tab_about"))
+        self.tabs.setTabText(4, tr("tab_diag"))
+        self.tabs.setTabText(5, tr("tab_about"))
         self.close_btn.setText(tr("btn_close"))
 
         self.lbl_lang.setText(tr("lbl_language"))
@@ -615,6 +718,7 @@ class SettingsDialog(QDialog):
 
         self.runtime_widget.retranslate()
         self.model_widget.retranslate()
+        self.diag_widget.retranslate()
 
         self.lbl_api_base.setText(tr("lbl_api_base"))
         self.lbl_api_key.setText(tr("lbl_api_key"))

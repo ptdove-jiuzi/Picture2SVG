@@ -175,12 +175,18 @@ def prepare_canvas(image_path: str, size: int) -> Image.Image:
 # streamer + abort
 # ---------------------------------------------------------------------------
 class DeltaStreamer:
-    """transformers BaseStreamer-compatible: full-text snapshots at intervals."""
+    """transformers BaseStreamer-compatible: full-text snapshots at intervals.
+    Also sets `abort_event` automatically as soon as a closing `</svg>` tag is emitted,
+    so the model never wastes CPU/GPU cycles generating trailing tokens after `</svg>`.
+    """
 
-    def __init__(self, tokenizer, on_delta: Optional[Callable] = None, interval: float = 0.4):
+    def __init__(self, tokenizer, on_delta: Optional[Callable] = None,
+                 interval: float = 0.4, abort_event: Optional[threading.Event] = None):
         self.tokenizer = tokenizer
         self.on_delta = on_delta
         self.interval = interval
+        self.abort_event = abort_event
+        self.completed_svg = False
         self.gen_ids: list = []
         self._prompt_seen = False
         self._first_token_at: Optional[float] = None
@@ -205,8 +211,20 @@ class DeltaStreamer:
         self.gen_ids.extend(value.reshape(-1).tolist())
         if self._first_token_at is None:
             self._first_token_at = time.time()
+
+        # Check the tail tokens for `</svg>` so we can stop generation immediately
+        if len(self.gen_ids) >= 4:
+            try:
+                tail_txt = self.tokenizer.decode(self.gen_ids[-16:], skip_special_tokens=True)
+                if "</svg>" in tail_txt.lower():
+                    self.completed_svg = True
+                    if self.abort_event is not None:
+                        self.abort_event.set()
+            except Exception:
+                pass
+
         now = time.time()
-        if now - self._last_emit >= self.interval:
+        if now - self._last_emit >= self.interval or self.completed_svg:
             self._last_emit = now
             self.emit()
 
@@ -337,6 +355,11 @@ class ModelRunner:
 
         if self.threads and self.threads > 0:
             torch.set_num_threads(int(self.threads))
+        else:
+            # Reserve 2 logical cores for Windows desktop & GUI responsiveness
+            import os as _os
+            logical = _os.cpu_count() or 4
+            torch.set_num_threads(max(1, logical - 2))
 
         from transformers import AutoTokenizer
         self.progress("tokenizer", "")
@@ -357,36 +380,81 @@ class ModelRunner:
             precision = "mmap"
         self.precision = precision
 
-        model = None
-        # standard from_pretrained only works when the safetensors carries
-        # metadata; the released file does not, so this usually fails fast.
-        if precision == "bf16":
-            try:
-                from transformers import AutoModel
-                self.progress("weights", "from_pretrained")
-                model = AutoModel.from_pretrained(
-                    self.model_dir, trust_remote_code=True, use_safetensors=True,
-                    torch_dtype=torch.bfloat16, attn_implementation="eager",
-                    low_cpu_mem_usage=True,
-                )
-            except Exception as e:
-                self.progress("weights_fallback", f"{type(e).__name__}: {e}")
-                model = None
-
-        if model is None:
-            model = self._stream_load(precision)
+        model = self._stream_load(precision)
 
         model.eval()
         if self.device == "cuda":
-            self.progress("cuda_move", "")
-            model.to("cuda")
+            self._move_model_to_cuda_staged(model)
         if self.low_mem and self.device == "cpu":
             _patch_sam_attention_low_mem(model, True)
         self.model = model
+        vram_info = ""
+        if self.device == "cuda" and torch.cuda.is_available():
+            try:
+                vram_mb = torch.cuda.memory_allocated(0) / (1024 * 1024)
+                vram_info = f" vram={vram_mb:.0f}MB"
+            except Exception:
+                pass
         self.progress("ready",
                       f"device={self.device} precision={precision} "
-                      f"params={self.param_count/1e9:.2f}B")
+                      f"params={self.param_count/1e9:.2f}B{vram_info}")
         return self
+
+    def _move_model_to_cuda_staged(self, model):
+        """Transfer model weights to NVIDIA GPU block-by-block with live VRAM progress
+        so the UI never stalls on cloud PCs / WDDM drivers."""
+        t0 = time.time()
+        self.progress("weights", "Initializing CUDA context on NVIDIA GPU…")
+        _ = torch.zeros(1, dtype=torch.bfloat16, device="cuda")
+        gpu_name = "CUDA GPU"
+        try:
+            gpu_name = torch.cuda.get_device_name(0)
+        except Exception:
+            pass
+        self.progress("weights", f"CUDA initialized ({gpu_name}) in {time.time()-t0:.1f}s")
+
+        inner = getattr(model, "model", None)
+        blocks = []
+        if inner is not None:
+            for attr in ("sam_model", "vision_model", "projector", "embed_tokens", "norm"):
+                m = getattr(inner, attr, None)
+                if m is not None:
+                    blocks.append((attr, m))
+            layers = getattr(inner, "layers", None)
+            if layers is not None:
+                for i, lyr in enumerate(layers):
+                    blocks.append((f"MoE Layer {i+1}/{len(layers)}", lyr))
+        lm_head = getattr(model, "lm_head", None)
+        if lm_head is not None:
+            blocks.append(("lm_head", lm_head))
+
+        total = max(len(blocks), 1)
+        for idx, (bname, submod) in enumerate(blocks, 1):
+            submod.to("cuda")
+            vram_gb = 0.0
+            try:
+                vram_gb = torch.cuda.memory_allocated(0) / (1024 ** 3)
+            except Exception:
+                pass
+            self.progress(
+                "weights",
+                f"GPU [{idx}/{total}] {bname} -> {gpu_name} ({vram_gb:.2f} GB VRAM)",
+            )
+
+        # Move any remaining top-level parameters/buffers (e.g. image_newline, view_seperator)
+        model.to("cuda")
+        torch.cuda.synchronize()
+        # Reclaim CPU-side mmap file cache pages after GPU upload
+        if sys.platform.startswith("win"):
+            try:
+                k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                k32.GetCurrentProcess.restype = ctypes.c_void_p
+                psapi = ctypes.WinDLL("psapi.dll", use_last_error=True)
+                psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+                psapi.EmptyWorkingSet.restype = ctypes.c_int
+                psapi.EmptyWorkingSet(k32.GetCurrentProcess())
+            except Exception:
+                pass
 
     def _stream_load(self, precision: str):
         """meta-init + per-tensor checkpoint streaming.
@@ -463,8 +531,10 @@ class ModelRunner:
             t0 = time.time()
             done = 0
             n_params = 0
-            with torch.no_grad(), safetensors.safe_open(
-                    str(shards[0]), framework="pt", device="cpu") as f:
+            st_handle = safetensors.safe_open(str(shards[0]), framework="pt", device="cpu")
+            model._safetensors_handle = st_handle
+            with torch.no_grad():
+                f = st_handle
                 keys = list(f.keys())
                 for key in keys:
                     tensor = f.get_tensor(key)
@@ -472,8 +542,6 @@ class ModelRunner:
                         target = param_map.get(key) or buf_map.get(key)
                         if target is not None:
                             mod, name = target
-                            if use_cuda:
-                                tensor = tensor.to("cuda")
                             if key in param_map:
                                 mod._parameters[name] = torch.nn.Parameter(
                                     tensor, requires_grad=False)
@@ -517,10 +585,10 @@ class ModelRunner:
                             loaded.add(key)
                     del tensor
                     done += 1
-                    if done % 400 == 0:
+                    if done % 250 == 0:
                         self.progress("weights",
-                                      f"{done}/{len(keys)} tensors "
-                                      f"{time.time()-t0:.0f}s")
+                                      f"Binding tensors {done}/{len(keys)} "
+                                      f"({time.time()-t0:.1f}s)")
             missing = [k for k in param_keys if k not in loaded]
             missing_weights = [k for k in missing if not k.endswith(".bias")]
             missing_biases = [k for k in missing if k.endswith(".bias")]
@@ -602,8 +670,10 @@ class ModelRunner:
         images_crop = torch.zeros((1, 3, res, res), dtype=vision_dtype, device=dev)
         images_spatial_crop = [[1, 1]]
 
-        streamer = DeltaStreamer(self.tokenizer, on_delta, interval=emit_interval)
-        stop = StoppingCriteriaList([AbortCriteria(abort or threading.Event())])
+        stop_event = abort or threading.Event()
+        streamer = DeltaStreamer(self.tokenizer, on_delta,
+                                 interval=emit_interval, abort_event=stop_event)
+        stop = StoppingCriteriaList([AbortCriteria(stop_event)])
 
         gen_kwargs = dict(
             input_ids=input_ids,
@@ -631,16 +701,37 @@ class ModelRunner:
             if dev.type == "cuda"
             else nullcontext()
         )
-        with torch.inference_mode(), amp_ctx:
-            self.model.generate(**gen_kwargs)
+        try:
+            with torch.inference_mode(), amp_ctx:
+                self.model.generate(**gen_kwargs)
+        finally:
+            # Immediately release KV cache & return mmap physical pages to OS standby list
+            import gc
+            gc.collect()
+            if torch.cuda.is_available():
+                try:
+                    torch.cuda.empty_cache()
+                except Exception:
+                    pass
+            if sys.platform.startswith("win") and self.precision == "mmap":
+                try:
+                    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                    k32.GetCurrentProcess.restype = ctypes.c_void_p
+                    psapi = ctypes.WinDLL("psapi.dll", use_last_error=True)
+                    psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+                    psapi.EmptyWorkingSet.restype = ctypes.c_int
+                    psapi.EmptyWorkingSet(k32.GetCurrentProcess())
+                except Exception:
+                    pass
 
         if streamer.gen_ids and streamer.gen_ids[-1] == self.eos_id:
             streamer.gen_ids = streamer.gen_ids[:-1]
         text = self.tokenizer.decode(streamer.gen_ids, skip_special_tokens=True).strip()
         elapsed = time.time() - t_start
+        user_aborted = bool(abort and abort.is_set() and not streamer.completed_svg)
         return {
             "text": text,
             "tokens": len(streamer.gen_ids),
             "elapsed": elapsed,
-            "aborted": bool(abort and abort.is_set()),
+            "aborted": user_aborted,
         }

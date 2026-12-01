@@ -36,11 +36,66 @@ def send(obj: dict):
         pass
 
 
+def _start_parent_watchdog(parent_pid: int):
+    """Background daemon that immediately terminates this worker (os._exit(0))
+    if the GUI parent process dies or disappears — prevents orphan workers."""
+    if parent_pid <= 0:
+        return
+
+    def _pid_alive(pid: int) -> bool:
+        if os.name == "nt":
+            try:
+                import ctypes
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                STILL_ACTIVE = 259
+                k32 = ctypes.windll.kernel32
+                h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+                if not h:
+                    return False
+                code = ctypes.c_ulong(0)
+                ok = k32.GetExitCodeProcess(h, ctypes.byref(code))
+                k32.CloseHandle(h)
+                return bool(ok and code.value == STILL_ACTIVE)
+            except Exception:
+                return True
+        else:
+            try:
+                os.kill(pid, 0)
+                return True
+            except OSError:
+                return False
+
+    def _watch():
+        while True:
+            time.sleep(2.0)
+            if not _pid_alive(parent_pid):
+                os._exit(0)
+
+    threading.Thread(target=_watch, daemon=True).start()
+
+
+def _lower_process_priority():
+    """Set worker process to BELOW_NORMAL priority on Windows so heavy CPU
+    inference never freezes the desktop or GUI responsiveness."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+            k32 = ctypes.windll.kernel32
+            k32.SetPriorityClass(k32.GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS)
+        except Exception:
+            pass
+
+
 def main():
     global _REAL_STDOUT
     # keep the real stdout handle; divert python-level stdout to stderr
     _REAL_STDOUT = os.fdopen(os.dup(sys.stdout.fileno()), "wb", 0)
     sys.stdout = sys.stderr
+
+    _lower_process_priority()
+    parent_pid = int(os.environ.get("P2SVG_PARENT_PID", "0") or "0")
+    _start_parent_watchdog(parent_pid)
 
     import torch
     torch.set_grad_enabled(False)
@@ -87,7 +142,11 @@ def main():
                 req_q.put(obj)
         except Exception:
             pass
+        # stdin closed (parent exited or closed pipe) -> abort any in-flight generation and exit
+        state["abort"].set()
         req_q.put(None)
+        time.sleep(0.5)
+        os._exit(0)
 
     threading.Thread(target=reader, daemon=True).start()
 
