@@ -1,0 +1,53 @@
+# NOTICE — 模型与第三方组件来源 / Model & Third-party Attribution
+
+## 推理模型 / Inference Model
+
+**本软件不内置、不分发任何模型权重。**
+
+Picture2SVG 的图片→SVG 能力来自 Baidu 开源的 **Unlimited-SVG** 模型：
+
+- 项目主页: https://github.com/baidu/Unlimited-SVG
+- Hugging Face: https://huggingface.co/baidu/Unlimited-SVG
+- ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
+- 作者: Baidu Inc.（ERNIE Multimodal Team）
+- 许可: MIT License
+- 架构: 基于 DeepSeek-OCR（DeepEncoder 视觉塔 + DeepSeek-V2 MoE 语言解码器）
+- 参数量: 3.34B total / ~0.5B activated per token
+- 引用格式（来自官方仓库）:
+
+```bibtex
+@misc{unlimitedsvg2026,
+  title  = {Unlimited SVG Works: Trace On -- Projection of Visual Worlds into SVG-Anything},
+  author = {Baidu ERNIE, Multimodal Team},
+  year   = {2026},
+  url    = {https://unlimited-svg.github.io/}
+}
+```
+
+用户需自行从官方渠道下载模型（本软件提供带断点续传的下载器与手动导入两种方式）。
+
+## 与官方代码的关系
+
+官方仓库的推理脚本面向 Linux + CUDA。本软件在**不改变模型数学行为**的前提下：
+
+1. 复刻了官方 `model.infer()` 的完整流程（`crop_mode=False` 全局视图路径），
+   改为 device-agnostic 实现，使其可在 Windows / CPU 上运行；
+2. 对官方 `modeling_unlimitedsvg.py` 打了一个最小设备兼容补丁
+   （`masked_scatter_(...cuda())` → `.to(inputs_embeds.device)`，原文件保留为
+   `.bak`；在 CUDA 上行为不变）；
+3. 增加了流式输出、可中断、低内存注意力分块、mmap 零拷贝加载等工程能力。
+
+## 第三方组件 / Third-party
+
+| 组件 | 许可 | 用途 |
+|---|---|---|
+| PyTorch (torch/torchvision) | BSD-3 | 推理 |
+| Hugging Face transformers / tokenizers / safetensors / huggingface_hub | Apache-2.0 | 模型加载与流式解码 |
+| PySide6 (Qt for Python) | LGPL-3 / GPL-3 / Commercial | GUI（动态链接，未修改 Qt 本体） |
+| pytoshop + packbits | MIT | 分层 PSD 写入 |
+| Pillow | MIT-CMU | 图像预处理 |
+| accelerate / einops / addict / easydict | Apache-2.0 / MIT | 模型代码依赖 |
+
+DeepSeek API 模式使用用户自备的 DeepSeek（或任意 OpenAI 兼容）服务，
+本软件与 DeepSeek 无从属关系；默认端点 `https://api.deepseek.com`、
+模型名可在设置中修改。
