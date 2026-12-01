@@ -1,14 +1,24 @@
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
 venv/
+
+# Build output (release binaries are attached to GitHub Releases, never committed)
 build/
 dist/
+dist_release/
+build_worker_check/
+
+# Local test artifacts / scratch
 scripts/ui_shots/
-scripts/*.png
-scripts/*.raw.txt
+docs/images/*.tmp
 *.log
 *.err
+*.psd
+*.part
+
+# OS
 .DS_Store
 Thumbs.db

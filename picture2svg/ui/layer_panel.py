@@ -1,34 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Photoshop-style layer panel.
-
-Rows: [export ✓][eye][thumbnail][name · meta]  — Alt/右键 eye = solo,
-double-click name = inline rename, drag rows to reorder (paint order).
-"""
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+"""Photoshop / Figma-style layer panel with crisp custom checkboxes, eye toggles, and bilingual support."""
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit,
-                                QListWidget, QListWidgetItem, QMenu,
-                                QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QPushButton,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
-
-def _eye_icon(open_: bool) -> QPixmap:
-    pm = QPixmap(18, 14)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(QColor(220, 220, 228))
-    p.setBrush(Qt.NoBrush)
-    if open_:
-        p.drawEllipse(QRect(1, 1, 7, 12))
-        p.drawEllipse(QRect(10, 1, 7, 12))
-        p.setBrush(QColor(220, 220, 228))
-        p.drawEllipse(QRect(5, 4, 3, 6))
-        p.drawEllipse(QRect(14, 4, 3, 6))
-    else:
-        p.drawLine(QPoint(2, 2), QPoint(16, 12))
-        p.drawLine(QPoint(16, 2), QPoint(2, 12))
-    p.end()
-    return pm
+from picture2svg.i18n import on_lang_changed, tr
+from picture2svg.ui.icons import pixmap_checkbox, pixmap_eye
 
 
 class LayerRowWidget(QWidget):
@@ -41,80 +29,143 @@ class LayerRowWidget(QWidget):
     def __init__(self, layer, thumb: QPixmap, parent=None):
         super().__init__(parent)
         self.layer = layer
-        self.setAutoFillBackground(True)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(4, 2, 4, 2)
-        lay.setSpacing(6)
+        self.setObjectName("LayerRow")
+        self.setAttribute(Qt.WA_StyledBackground, True)
 
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(8, 5, 10, 5)
+        lay.setSpacing(8)
+
+        # 1. Custom crisp checkbox button
         self.export_box = QToolButton()
         self.export_box.setCheckable(True)
         self.export_box.setChecked(layer.export)
-        self.export_box.setFixedSize(18, 18)
-        self.export_box.setToolTip("勾选后包含在「导出选中图层」中")
-        self.export_box.clicked.connect(
-            lambda: self.exportChanged.emit(self.layer, self.export_box.isChecked()))
+        self.export_box.setFixedSize(22, 22)
+        self.export_box.setIconSize(QSize(18, 18))
+        self.export_box.setStyleSheet("QToolButton { background: transparent; border: none; padding: 0px; }")
+        self._update_checkbox_icon()
+        self.export_box.clicked.connect(self._on_export_toggled)
         lay.addWidget(self.export_box)
 
+        # 2. Custom crisp eye button
         self.eye_btn = QToolButton()
-        self.eye_btn.setFixedSize(26, 18)
-        self.eye_btn.setIconSize(QSize(18, 14))
-        self.eye_btn.setToolTip("显示/隐藏（Alt+点击 = 仅显示此层）")
+        self.eye_btn.setFixedSize(26, 22)
+        self.eye_btn.setIconSize(QSize(22, 18))
+        self.eye_btn.setStyleSheet("QToolButton { background: transparent; border: none; padding: 0px; }")
         self.eye_btn.clicked.connect(self._on_eye_clicked)
         self.eye_btn.setContextMenuPolicy(Qt.CustomContextMenu)
         self.eye_btn.customContextMenuRequested.connect(
             lambda _pos: self.soloRequested.emit(self.layer))
         lay.addWidget(self.eye_btn)
 
+        # 3. Thumbnail card (36x36)
         self.thumb_label = QLabel()
-        self.thumb_label.setFixedSize(34, 34)
+        self.thumb_label.setFixedSize(36, 36)
         self.thumb_label.setAlignment(Qt.AlignCenter)
         self.thumb_label.setStyleSheet(
-            "background:#26262c; border-radius:3px;")
+            "background:#0F172A; border:1px solid #263248; border-radius:6px;")
         if thumb is not None:
-            self.thumb_label.setPixmap(
-                thumb.scaled(32, 32, Qt.KeepAspectRatio,
-                             Qt.SmoothTransformation))
+            self.set_thumb(thumb)
         lay.addWidget(self.thumb_label)
 
-        self.name_label = QLabel(layer.name)
-        self.name_label.setStyleSheet("color:#e8e8ee;")
-        lay.addWidget(self.name_label, 1)
+        # 4. Two-line info column (Name on top, Color dot + Meta below)
+        info_col = QVBoxLayout()
+        info_col.setContentsMargins(0, 0, 0, 0)
+        info_col.setSpacing(2)
 
-        self.meta_label = QLabel(self._meta_text())
-        self.meta_label.setStyleSheet("color:#8a8a95; font-size:11px;")
-        f = QFont(self.meta_label.font())
-        f.setPointSizeF(max(f.pointSizeF() - 1.0, 8.0))
-        self.meta_label.setFont(f)
-        lay.addWidget(self.meta_label)
+        self.name_label = QLabel(layer.name)
+        f_name = QFont(self.name_label.font())
+        f_name.setPointSizeF(9.5)
+        f_name.setBold(True)
+        self.name_label.setFont(f_name)
+        info_col.addWidget(self.name_label)
+
+        sub_row = QHBoxLayout()
+        sub_row.setContentsMargins(0, 0, 0, 0)
+        sub_row.setSpacing(5)
+
+        # Color swatch dot
+        self.swatch_label = QLabel()
+        self.swatch_label.setFixedSize(10, 10)
+        col = self._primary_color()
+        if col:
+            self.swatch_label.setStyleSheet(
+                f"background:{col}; border:1px solid rgba(255,255,255,0.35); border-radius:5px;")
+        else:
+            self.swatch_label.setVisible(False)
+        sub_row.addWidget(self.swatch_label)
+
+        self.meta_label = QLabel()
+        f_meta = QFont(self.meta_label.font())
+        f_meta.setPointSizeF(8.2)
+        self.meta_label.setFont(f_meta)
+        self.meta_label.setStyleSheet("color:#64748B;")
+        sub_row.addWidget(self.meta_label, 1)
+        info_col.addLayout(sub_row)
+
+        lay.addLayout(info_col, 1)
+        self.info_col = info_col
 
         self._editing = False
         self._edit: QLineEdit = None
-        self._solo_armed = False
-        self.setMouseTracking(True)
+        self.retranslate()
         self._set_eye(layer.visible)
 
-    def _meta_text(self):
+    def _primary_color(self) -> str:
+        cols = self.layer.meta.get("colors", [])
+        for c in cols:
+            if c and c not in ("none", "transparent"):
+                return c
+        return ""
+
+    def _meta_text(self) -> str:
         m = self.layer.meta
-        if self.layer.tag == "text" and m.get("text"):
-            return "text"
-        bits = [self.layer.tag]
+        bits = [f"<{self.layer.tag}>"]
+        if self.layer.tag == "g":
+            bits.append(tr("elements_unit", n=m.get("children", 0)))
         if m.get("colors"):
             bits.append(m["colors"][0])
-        if self.layer.tag == "g":
-            bits.append(f"{m['children']}元素")
+        if getattr(self.layer, "group", ""):
+            bits.append(f"[{self.layer.group}]")
         return " · ".join(bits[:3])
 
+    def retranslate(self):
+        self.export_box.setToolTip(tr("layer_export_tip"))
+        self.eye_btn.setToolTip(tr("layer_eye_tip"))
+        self.layer.refresh_default_name()
+        self.name_label.setText(self.layer.name)
+        self.meta_label.setText(self._meta_text())
+
+    def _update_checkbox_icon(self):
+        self.export_box.setIcon(QIcon(pixmap_checkbox(self.export_box.isChecked())))
+
+    def _on_export_toggled(self):
+        self._update_checkbox_icon()
+        self.exportChanged.emit(self.layer, self.export_box.isChecked())
+
     def _set_eye(self, visible: bool):
-        self.eye_btn.setIcon(QIcon(_eye_icon(visible)))
-        self.eye_btn.setChecked(visible)
-        bg = "#1e1e24" if visible else "#141419"
-        self.setStyleSheet(f"QWidget#LayerRow {{ background: {bg}; }}")
-        self.name_label.setStyleSheet(
-            "color:#e8e8ee;" if visible else "color:#5a5a64;")
+        self.eye_btn.setIcon(QIcon(pixmap_eye(visible)))
+        if visible:
+            self.setStyleSheet(
+                "QWidget#LayerRow { background: #161F33; border: 1px solid #23304C; border-radius: 7px; }"
+                "QWidget#LayerRow:hover { background: #1C2842; border-color: #38BDF8; }"
+            )
+            self.name_label.setStyleSheet("color: #F1F5F9; background: transparent; border: none;")
+        else:
+            self.setStyleSheet(
+                "QWidget#LayerRow { background: #0E1422; border: 1px solid #182032; border-radius: 7px; }"
+                "QWidget#LayerRow:hover { background: #141C2E; }"
+            )
+            self.name_label.setStyleSheet("color: #475569; background: transparent; border: none;")
 
     def set_visible(self, visible: bool):
         self.layer.visible = visible
         self._set_eye(visible)
+
+    def set_export_checked(self, checked: bool):
+        self.layer.export = checked
+        self.export_box.setChecked(checked)
+        self._update_checkbox_icon()
 
     def _on_eye_clicked(self):
         mods = QGuiApplication.queryKeyboardModifiers()
@@ -127,11 +178,6 @@ class LayerRowWidget(QWidget):
         if pm is not None:
             self.thumb_label.setPixmap(
                 pm.scaled(32, 32, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-
-    def set_selected_highlight(self, on: bool):
-        self.setStyleSheet(
-            "QWidget#LayerRow { background: #31425e; }" if on
-            else "QWidget#LayerRow { background: #1e1e24; }")
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -151,24 +197,25 @@ class LayerRowWidget(QWidget):
             return
         self._editing = True
         self._edit = QLineEdit(self.name_label.text())
-        self._edit.setStyleSheet("background:#26262c; color:#fff; padding:2px;")
-        self.layout().replaceWidget(self.name_label, self._edit)
+        self._edit.setStyleSheet(
+            "background:#0F172A; color:#F8FAFC; border:1px solid #38BDF8; border-radius:4px; padding:1px 4px;")
+        self.info_col.replaceWidget(self.name_label, self._edit)
         self.name_label.hide()
         self._edit.setFocus()
         self._edit.selectAll()
         self._edit.editingFinished.connect(self._commit_edit)
-        self._edit.escapePressed = False
 
     def _commit_edit(self):
         if not self._editing:
             return
         text = self._edit.text().strip()
         self._editing = False
-        self.layout().replaceWidget(self._edit, self.name_label)
+        self.info_col.replaceWidget(self._edit, self.name_label)
         self._edit.deleteLater()
         self._edit = None
         self.name_label.show()
         if text and text != self.layer.name:
+            self.layer.custom_named = True
             self.renameRequested.emit(self.layer, text)
             self.name_label.setText(text)
 
@@ -186,41 +233,58 @@ class LayerPanel(QWidget):
         super().__init__(parent)
         self._doc = None
         self._rows = {}          # layer.uid -> (item, widget)
-        self._selected_uid = None
+        self.setObjectName("LayerPanelRoot")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QWidget#LayerPanelRoot { background: #0F1523; border-left: 1px solid #1E293B; }"
+        )
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
 
+        # Panel Header Bar
         head = QWidget()
-        head.setStyleSheet("background:#232329;")
+        head.setStyleSheet("background:#131B2E; border-bottom:1px solid #1E293B;")
         hl = QHBoxLayout(head)
-        hl.setContentsMargins(8, 6, 8, 6)
-        title = QLabel("图层")
-        title.setStyleSheet("color:#cfcfd8; font-weight:bold;")
-        hl.addWidget(title)
+        hl.setContentsMargins(12, 8, 10, 8)
+        hl.setSpacing(6)
+
+        self.title_label = QLabel()
+        self.title_label.setStyleSheet("color:#E2E8F0; font-weight:800; font-size:11px; letter-spacing:1px;")
+        hl.addWidget(self.title_label)
+
         self.count_label = QLabel("0")
-        self.count_label.setStyleSheet("color:#8a8a95;")
+        self.count_label.setAlignment(Qt.AlignCenter)
+        self.count_label.setMinimumWidth(24)
+        self.count_label.setStyleSheet(
+            "background:#1E3A8A; color:#93C5FD; font-weight:700; font-size:11px; "
+            "border-radius:9px; padding:1px 7px;")
         hl.addWidget(self.count_label)
         hl.addStretch(1)
-        self.btn_all_on = QToolButton()
-        self.btn_all_on.setText("全显")
-        self.btn_all_on.setToolTip("显示全部图层")
+
+        pill_qss = (
+            "QPushButton { background:#1E293B; color:#CBD5E1; border:1px solid #334155; "
+            "border-radius:5px; padding:3px 9px; font-size:11px; font-weight:600; }"
+            "QPushButton:hover { background:#2563EB; color:#FFFFFF; border-color:#38BDF8; }"
+        )
+        self.btn_all_on = QPushButton()
+        self.btn_all_on.setStyleSheet(pill_qss)
         self.btn_all_on.clicked.connect(lambda: self._set_all_visible(True))
         hl.addWidget(self.btn_all_on)
-        self.btn_all_off = QToolButton()
-        self.btn_all_off.setText("全隐")
-        self.btn_all_off.setToolTip("隐藏全部图层")
+
+        self.btn_all_off = QPushButton()
+        self.btn_all_off.setStyleSheet(pill_qss)
         self.btn_all_off.clicked.connect(lambda: self._set_all_visible(False))
         hl.addWidget(self.btn_all_off)
-        self.btn_sel_all = QToolButton()
-        self.btn_sel_all.setText("全选")
-        self.btn_sel_all.setToolTip("全部勾选导出")
+
+        self.btn_sel_all = QPushButton()
+        self.btn_sel_all.setStyleSheet(pill_qss)
         self.btn_sel_all.clicked.connect(lambda: self._set_all_export(True))
         hl.addWidget(self.btn_sel_all)
-        self.btn_sel_none = QToolButton()
-        self.btn_sel_none.setText("全不选")
-        self.btn_sel_none.setToolTip("全部取消导出勾选")
+
+        self.btn_sel_none = QPushButton()
+        self.btn_sel_none.setStyleSheet(pill_qss)
         self.btn_sel_none.clicked.connect(lambda: self._set_all_export(False))
         hl.addWidget(self.btn_sel_none)
         lay.addWidget(head)
@@ -231,16 +295,38 @@ class LayerPanel(QWidget):
         self.list.setDefaultDropAction(Qt.MoveAction)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._ctx_menu)
+        self.list.setSpacing(3)
         self.list.setStyleSheet(
-            "QListWidget{background:#191920; border:none; outline:0;}"
-            "QListWidget::item{margin:1px 2px;}")
+            "QListWidget { background:#0F1523; border:none; outline:0; padding:6px; }"
+            "QListWidget::item { background:transparent; border:none; margin:0px; }"
+            "QListWidget::item:selected { background:transparent; }"
+        )
         self.list.model().rowsMoved.connect(self._on_rows_moved)
         lay.addWidget(self.list, 1)
 
-        self._hint = QLabel("开始拆分后，图层会出现在这里\n可像 Photoshop 一样显隐 / 改名 / 排序")
-        self._hint.setStyleSheet("color:#7c7c88; padding:18px;")
+        self._hint = QLabel()
+        self._hint.setStyleSheet(
+            "color:#64748B; background:#131B2E; border:1px dashed #263248; "
+            "border-radius:10px; margin:14px; padding:16px; font-size:12px;")
         self._hint.setWordWrap(True)
         lay.addWidget(self._hint)
+
+        self.retranslate()
+        on_lang_changed(lambda _lang: self.retranslate())
+
+    def retranslate(self):
+        self.title_label.setText(tr("layers_title"))
+        self.btn_all_on.setText(tr("show_all"))
+        self.btn_all_on.setToolTip(tr("show_all_tip"))
+        self.btn_all_off.setText(tr("hide_all"))
+        self.btn_all_off.setToolTip(tr("hide_all_tip"))
+        self.btn_sel_all.setText(tr("select_all"))
+        self.btn_sel_all.setToolTip(tr("select_all_tip"))
+        self.btn_sel_none.setText(tr("select_none"))
+        self.btn_sel_none.setToolTip(tr("select_none_tip"))
+        self._hint.setText(tr("layer_empty_hint"))
+        for _uid, (_item, row) in self._rows.items():
+            row.retranslate()
 
     # ------------------------------------------------------------------ API
     def set_document(self, doc):
@@ -251,14 +337,15 @@ class LayerPanel(QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         self._rows.clear()
-        self._hint.setVisible(self._doc is None or not self._doc.layers)
+        has_layers = bool(self._doc and self._doc.layers)
+        self._hint.setVisible(not has_layers)
+        self.list.setVisible(has_layers)
         if self._doc:
             self.count_label.setText(str(len(self._doc.layers)))
             for layer in self._doc.layers:
                 item = QListWidgetItem()
-                item.setSizeHint(QSize(0, 44))
+                item.setSizeHint(QSize(0, 52))
                 row = LayerRowWidget(layer, None)
-                row.setObjectName("LayerRow")
                 row.visibilityChanged.connect(self._on_visibility)
                 row.soloRequested.connect(self._on_solo)
                 row.renameRequested.connect(self._on_rename)
@@ -278,7 +365,9 @@ class LayerPanel(QWidget):
         if entry:
             _item, row = entry
             row.set_visible(layer.visible)
+            row.set_export_checked(layer.export)
             row.name_label.setText(layer.name)
+            row.meta_label.setText(row._meta_text())
 
     def set_thumbnail(self, layer, pm: QPixmap):
         entry = self._rows.get(layer.uid)
@@ -286,12 +375,10 @@ class LayerPanel(QWidget):
             entry[1].set_thumb(pm)
 
     def layers_in_visual_order(self) -> list:
-        """Current row order (top row paints first)."""
         out = []
         for i in range(self.list.count()):
             item = self.list.item(i)
-            entry = None
-            for uid, (it, row) in self._rows.items():
+            for _uid, (it, row) in self._rows.items():
                 if it is item:
                     out.append(row.layer)
                     break
@@ -304,12 +391,9 @@ class LayerPanel(QWidget):
         self.layerVisibility.emit(layer, visible)
 
     def _on_solo(self, layer):
-        for other in self._doc.layers if self._doc else []:
+        for other in (self._doc.layers if self._doc else []):
             other.visible = (other is layer)
             self.update_row(other)
-        if self._doc:
-            for _uid, (it, row) in self._rows.items():
-                row.set_visible(row.layer.visible)
         self.layerSolo.emit(layer)
 
     def _on_rename(self, layer, name):
@@ -321,8 +405,7 @@ class LayerPanel(QWidget):
         self.layerExportSet.emit(layer, export)
 
     def _on_row_click(self, layer):
-        # select the row and treat as selection change
-        for uid, (it, row) in self._rows.items():
+        for _uid, (it, row) in self._rows.items():
             if row.layer is layer:
                 self.list.setCurrentItem(it)
                 break
@@ -330,6 +413,8 @@ class LayerPanel(QWidget):
 
     def _on_rows_moved(self, *args):
         order = self.layers_in_visual_order()
+        if self._doc:
+            self._doc.reorder(order)
         self.layerReordered.emit(order)
 
     def _set_all_visible(self, on: bool):
@@ -352,25 +437,27 @@ class LayerPanel(QWidget):
         item = self.list.itemAt(pos)
         layer = None
         if item:
-            for uid, (it, row) in self._rows.items():
+            for _uid, (it, row) in self._rows.items():
                 if it is item:
                     layer = row.layer
                     break
+        if layer is None:
+            return
         menu = QMenu(self)
-        act_solo = menu.addAction("仅显示此图层 (Solo)")
-        act_hide = menu.addAction("隐藏此图层")
-        act_up = menu.addAction("上移一层")
-        act_down = menu.addAction("下移一层")
-        act_none = menu.addAction("—")
-        act_none.setEnabled(False)
-        act_del = menu.addAction("删除此图层…")
+        act_solo = menu.addAction(tr("ctx_solo"))
+        act_vis = menu.addAction(tr("ctx_hide") if layer.visible else tr("ctx_show"))
+        menu.addSeparator()
+        act_up = menu.addAction(tr("ctx_up"))
+        act_down = menu.addAction(tr("ctx_down"))
+        menu.addSeparator()
+        act_del = menu.addAction(tr("ctx_delete"))
         chosen = menu.exec(self.list.mapToGlobal(pos))
-        if chosen is None or layer is None:
+        if chosen is None:
             return
         if chosen == act_solo:
             self._on_solo(layer)
-        elif chosen == act_hide:
-            self._on_visibility(layer, False)
+        elif chosen == act_vis:
+            self._on_visibility(layer, not layer.visible)
         elif chosen == act_up:
             self.move_layer(layer, -1)
         elif chosen == act_down:
@@ -392,15 +479,13 @@ class LayerPanel(QWidget):
 
     def reorder_to(self, order):
         self._doc.reorder(order)
-        self.rebuild(thumbs=False)
+        self.rebuild(thumbs=True)
         self.layerReordered.emit(order)
 
     def refresh_thumbnails(self):
         if not self._doc:
             return
-        from picture2svg.svg.render import rasterize, qimage_to_numpy
-        from PySide6.QtGui import QImage
-        import copy as _copy
+        from picture2svg.svg.render import rasterize
         for layer in self._doc.layers:
             entry = self._rows.get(layer.uid)
             if not entry:
@@ -410,7 +495,6 @@ class LayerPanel(QWidget):
                 img = rasterize(svg_bytes, 64, 64)
                 if img is None:
                     continue
-                # keep aspect: render on square then crop by doc aspect
                 pm = QPixmap.fromImage(img)
                 self.set_thumbnail(layer, pm)
             except Exception:

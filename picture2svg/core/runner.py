@@ -113,6 +113,8 @@ def memory_info() -> dict:
 
 
 def recommend_precision() -> str:
+    if torch.cuda.is_available():
+        return "bf16"
     if sys.platform.startswith("win"):
         # torch.ao quantized CPU kernels are not shipped in Windows wheels —
         # mmap keeps fidelity AND makes 16 GB-class machines viable.
@@ -121,6 +123,31 @@ def recommend_precision() -> str:
     if info["avail_phys_gb"] >= 10.0 and info["avail_page_gb"] >= 9.0:
         return "bf16"
     return "int8"
+
+
+def gpu_info() -> dict:
+    """Probe NVIDIA CUDA availability, device name, VRAM (GB), and BF16 support."""
+    try:
+        if torch.cuda.is_available():
+            props = torch.cuda.get_device_properties(0)
+            vram_gb = getattr(props, "total_memory", 0) / (1024 ** 3)
+            bf16_ok = bool(getattr(torch.cuda, "is_bf16_supported", lambda: True)())
+            return {
+                "cuda_available": True,
+                "name": props.name,
+                "vram_gb": round(vram_gb, 1),
+                "bf16": bf16_ok,
+                "cuda_version": getattr(torch.version, "cuda", "") or "",
+            }
+    except Exception:
+        pass
+    return {
+        "cuda_available": False,
+        "name": "",
+        "vram_gb": 0.0,
+        "bf16": False,
+        "cuda_version": getattr(torch.version, "cuda", "") or "",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -598,7 +625,13 @@ class ModelRunner:
 
         if on_stage:
             on_stage("vision_prefill")
-        with torch.inference_mode():
+        from contextlib import nullcontext
+        amp_ctx = (
+            torch.autocast("cuda", dtype=torch.bfloat16)
+            if dev.type == "cuda"
+            else nullcontext()
+        )
+        with torch.inference_mode(), amp_ctx:
             self.model.generate(**gen_kwargs)
 
         if streamer.gen_ids and streamer.gen_ids[-1] == self.eos_id:

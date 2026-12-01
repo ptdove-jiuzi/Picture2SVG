@@ -1,63 +1,68 @@
 # -*- coding: utf-8 -*-
-"""A/B compare view: the interactive centerpiece.
-
-Modes (hot-switchable, like image-diff tools):
-  split  — draggable divider, A left / B right
-  side   — side-by-side with one shared zoom/pan
-  fade   — mouse wheel crossfade A→B
-  diff   — |A-B| difference heatmap
-  toggle — hold Space to flip A/B
-
-Either side can show the original image, the current SVG composite, or
-(auto, while a split is running) the live partial render.
-Zoom: wheel; Pan: drag; Fit: F or double-click; 100%: key 1.
-Divider: drag or ←/→ (Shift = ×5).
-"""
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPen, QPixmap
+"""A/B compare view: the interactive centerpiece with modern empty dropzone & bilingual HUD."""
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPen,
+    QPixmap,
+    QPolygonF,
+)
 from PySide6.QtWidgets import QWidget
 
-MODES = ("split", "side", "fade", "diff", "toggle")
-MODE_LABELS = {"split": "滑块对比", "side": "并排", "fade": "淡入淡出",
-               "diff": "差分", "toggle": "按住翻转"}
+from picture2svg.i18n import on_lang_changed, tr
+from picture2svg.ui.icons import app_logo_pixmap
 
-CLIP_A = 12
+MODES = ("split", "side", "fade", "diff", "toggle")
+MODE_KEYS = {
+    "split": "mode_split",
+    "side": "mode_side",
+    "fade": "mode_fade",
+    "diff": "mode_diff",
+    "toggle": "mode_toggle",
+}
+
+CLIP_A = 14
 
 
 def _checker(painter: QPainter, rect: QRect, size: int = 12):
-    """Subtle dark checkerboard for transparency."""
-    c0 = QColor(38, 38, 44)
-    c1 = QColor(46, 46, 52)
+    """Subtle dark studio checkerboard for transparency (intersecting existing clip)."""
+    c0 = QColor("#111726")
+    c1 = QColor("#171F32")
     painter.save()
-    painter.setClipRect(rect)
+    painter.setClipRect(rect, Qt.IntersectClip)
     painter.fillRect(rect, c0)
     left = rect.left() - ((rect.left() % (2 * size)) + 2 * size) % (2 * size)
     top = rect.top() - ((rect.top() % (2 * size)) + 2 * size) % (2 * size)
-    painter.fillRect(QRect(left, top, size, size), c1)
     x = left
     while x < rect.right():
         y = top
         while y < rect.bottom():
+            painter.fillRect(QRect(x, y, size, size), c1)
             painter.fillRect(QRect(x + size, y + size, size, size), c1)
             y += 2 * size
         x += 2 * size
     painter.restore()
 
 
-
-
-
-def _draw(painter, rect, pm):
+def _draw(painter: QPainter, rect: QRectF, pm: QPixmap):
     if pm is None:
         return
     painter.drawPixmap(rect, pm, QRectF(0, 0, pm.width(), pm.height()))
 
 
 class CompareView(QWidget):
+    imageDropped = Signal(str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMouseTracking(True)
-        self.setMinimumSize(400, 300)
+        self.setAcceptDrops(True)
+        self.setMinimumSize(460, 340)
         self._orig: QPixmap = None
         self._svg: QPixmap = None
         self._live: QPixmap = None
@@ -75,6 +80,8 @@ class CompareView(QWidget):
         self._drag_pos = QPointF()
         self._diff_cache: QPixmap = None
         self._diff_key = None
+        self._logo = app_logo_pixmap(84)
+        on_lang_changed(lambda _lang: self.update())
 
     # ------------------------------------------------------------------ API
     def set_original(self, pm: QPixmap):
@@ -121,6 +128,18 @@ class CompareView(QWidget):
         self._pan = QPointF(0.0, 0.0)
         self.update()
 
+    def zoom_100(self):
+        sz = self._base_image_size()
+        if not sz:
+            return
+        iw, ih = sz
+        W, H = self.width(), self.height()
+        base_s = min(W / iw, H / ih) * 0.94
+        if base_s > 0:
+            self._zoom = 1.0 / base_s
+        self._pan = QPointF(0.0, 0.0)
+        self.update()
+
     # -------------------------------------------------------------- helpers
     def _base_image_size(self):
         if self._orig is not None:
@@ -137,10 +156,10 @@ class CompareView(QWidget):
         iw, ih = sz
         W, H = self.width(), self.height()
         if self._mode == "side":
-            usable_w = (W - 16) / 2.0
-            s = min(usable_w / iw, (H - 20) / ih) * 0.97
+            usable_w = (W - 24) / 2.0
+            s = min(usable_w / iw, (H - 28) / ih) * 0.95
         else:
-            s = min(W / iw, H / ih) * 0.97
+            s = min(W / iw, H / ih) * 0.94
         s *= self._zoom
         w, h = iw * s, ih * s
         if self._mode == "side":
@@ -160,80 +179,198 @@ class CompareView(QWidget):
             return self._orig
         return self._svg if self._svg is not None else self._live
 
-    def _chip(self, painter: QPainter, text: str, x: float, y: float):
+    def _chip(self, painter: QPainter, badge: str, text: str, x: float, y: float,
+              dot_color: str = "#38BDF8", align_right: bool = False):
         f = QFont(self.font())
-        f.setPointSizeF(max(f.pointSizeF() - 1.0, 8.0))
+        f.setPointSizeF(9.5)
+        f.setBold(True)
         painter.setFont(f)
         fm = QFontMetrics(f)
-        pad = 8
-        wch = fm.horizontalAdvance(text) + 2 * pad
-        hch = fm.height() + 6
+        full = f"{badge}  ·  {text}" if badge else text
+        pad_x = 12
+        dot_space = 14
+        wch = fm.horizontalAdvance(full) + 2 * pad_x + dot_space
+        hch = fm.height() + 10
+        rx = (x - wch) if align_right else x
+        rx = max(10.0, min(float(self.width() - wch - 10), rx))
+        ry = max(10.0, y)
         painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setPen(QPen(QColor(148, 163, 184, 70), 1.0))
+        painter.setBrush(QColor(11, 17, 32, 210))
+        painter.drawRoundedRect(QRectF(rx, ry, wch, hch), 13, 13)
+        # glowing status dot
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 140))
-        painter.drawRoundedRect(QRectF(x, y, wch, hch), 6, 6)
-        painter.setPen(QColor(255, 255, 255, 225))
-        painter.drawText(QRectF(x + pad, y + 2, wch - 2 * pad, hch - 4),
-                         Qt.AlignVCenter, text)
+        painter.setBrush(QColor(dot_color))
+        painter.drawEllipse(QPointF(rx + pad_x + 3, ry + hch / 2.0), 4.0, 4.0)
+        painter.setPen(QColor("#F1F5F9"))
+        painter.drawText(
+            QRectF(rx + pad_x + dot_space, ry, wch - 2 * pad_x - dot_space, hch),
+            Qt.AlignVCenter | Qt.AlignLeft,
+            full,
+        )
         painter.restore()
+
+    def _draw_empty_state(self, p: QPainter, W: int, H: int):
+        p.save()
+        p.setRenderHint(QPainter.Antialiasing, True)
+        card_w = min(620, W - 48)
+        card_h = min(340, H - 48)
+        cx = (W - card_w) / 2.0
+        cy = (H - card_h) / 2.0
+        card_rect = QRectF(cx, cy, card_w, card_h)
+
+        # Subtle glowing dropzone card
+        grad = QLinearGradient(cx, cy, cx + card_w, cy + card_h)
+        grad.setColorAt(0.0, QColor(19, 28, 49, 220))
+        grad.setColorAt(1.0, QColor(15, 23, 42, 220))
+        p.setBrush(grad)
+        pen = QPen(QColor("#38BDF8"), 1.6, Qt.DashLine)
+        pen.setDashPattern([6, 5])
+        p.setPen(pen)
+        p.drawRoundedRect(card_rect, 18, 18)
+
+        # Brand icon centered
+        if not self._logo.isNull():
+            lx = W / 2.0 - self._logo.width() / 2.0
+            ly = cy + 28
+            p.drawPixmap(int(lx), int(ly), self._logo)
+
+        # Title
+        f_title = QFont(self.font())
+        f_title.setPointSizeF(14.5)
+        f_title.setBold(True)
+        p.setFont(f_title)
+        p.setPen(QColor("#F8FAFC"))
+        p.drawText(
+            QRectF(cx + 20, cy + 122, card_w - 40, 32),
+            Qt.AlignCenter,
+            tr("empty_title"),
+        )
+
+        # Subtitle
+        f_sub = QFont(self.font())
+        f_sub.setPointSizeF(10.0)
+        p.setFont(f_sub)
+        p.setPen(QColor("#94A3B8"))
+        p.drawText(
+            QRectF(cx + 20, cy + 154, card_w - 40, 26),
+            Qt.AlignCenter,
+            tr("empty_sub"),
+        )
+
+        # 2x2 Feature pills inside card
+        pills = [
+            (tr("empty_pill_1"), "#38BDF8"),
+            (tr("empty_pill_2"), "#A855F7"),
+            (tr("empty_pill_3"), "#34D399"),
+            (tr("empty_pill_4"), "#FBBF24"),
+        ]
+        f_pill = QFont(self.font())
+        f_pill.setPointSizeF(9.0)
+        f_pill.setBold(True)
+        p.setFont(f_pill)
+        pw = (card_w - 64) / 2.0
+        ph = 34
+        start_y = cy + 198
+        for idx, (txt, col) in enumerate(pills):
+            row, col_i = divmod(idx, 2)
+            px = cx + 24 + col_i * (pw + 16)
+            py = start_y + row * (ph + 12)
+            pr = QRectF(px, py, pw, ph)
+            p.setPen(QPen(QColor(col).darker(180), 1.0))
+            p.setBrush(QColor(11, 17, 32, 185))
+            p.drawRoundedRect(pr, 9, 9)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(col))
+            p.drawEllipse(QPointF(px + 14, py + ph / 2.0), 3.6, 3.6)
+            p.setPen(QColor("#E2E8F0"))
+            p.drawText(
+                QRectF(px + 26, py, pw - 32, ph),
+                Qt.AlignVCenter | Qt.AlignLeft,
+                txt,
+            )
+        p.restore()
 
     # ---------------------------------------------------------------- paint
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        p.setRenderHint(QPainter.Antialiasing, True)
         W, H = self.width(), self.height()
-        p.fillRect(0, 0, W, H, QColor(30, 30, 35))
+        p.fillRect(0, 0, W, H, QColor("#0B0F19"))
 
         geom = self._geom()
         if geom is None or self._orig is None:
-            p.setPen(QColor(150, 150, 160))
-            f = QFont(self.font())
-            f.setPointSizeF(f.pointSizeF() + 4)
-            p.setFont(f)
-            p.drawText(self.rect(), Qt.AlignCenter,
-                       "拖入图片，或点击「打开图片」开始\n\n"
-                       "图片 → AI 逐笔重绘 → 可编辑的分层 SVG")
+            self._draw_empty_state(p, W, H)
             return
 
         ox, oy, w, h = geom
         rect = QRectF(ox, oy, w, h)
 
+        label_a = tr("src_orig_short") if self._side_a == "orig" else tr("src_svg_short")
+        label_b = tr("src_svg_short") if self._side_b == "svg" else tr("src_orig_short")
+        if self._processing and self._side_b == "svg":
+            label_b = tr("src_live")
+
         if self._mode == "split":
             divider_x = ox + w * self._divider
             a = self._pick(self._side_a)
             b = self._pick(self._side_b)
+
+            # Frame border around canvas
+            p.setPen(QPen(QColor("#1E293B"), 1.5))
+            p.drawRect(rect.adjusted(-1, -1, 1, 1))
+
             if a:
                 p.save()
-                p.setClipRect(QRectF(ox - 2000, oy - 2000, divider_x - ox + 2000, h + 4000))
-                _checker(p, self.rect())
+                p.setClipRect(QRectF(ox, oy, max(0.0, divider_x - ox), h))
+                _checker(p, rect.toRect())
                 _draw(p, rect, a)
                 p.restore()
             if b:
                 p.save()
-                p.setClipRect(QRectF(divider_x, oy - 2000, ox + w - divider_x + 2000, h + 4000))
-                _checker(p, self.rect())
+                p.setClipRect(QRectF(divider_x, oy, max(0.0, ox + w - divider_x), h))
+                _checker(p, rect.toRect())
                 _draw(p, rect, b)
                 p.restore()
-            # divider line + handle
-            p.setPen(QPen(QColor(90, 170, 255, 230), 2))
-            p.drawLine(QPointF(divider_x, oy - 14), QPointF(divider_x, oy + h + 14))
+            elif a:
+                # Before SVG is generated, show dimmed preview on B side
+                p.save()
+                p.setClipRect(QRectF(divider_x, oy, max(0.0, ox + w - divider_x), h))
+                _checker(p, rect.toRect())
+                p.setOpacity(0.55)
+                _draw(p, rect, a)
+                p.restore()
+
+            # Glowing divider line + handle
+            grad = QLinearGradient(divider_x, oy, divider_x, oy + h)
+            grad.setColorAt(0.0, QColor("#22D3EE"))
+            grad.setColorAt(0.5, QColor("#38BDF8"))
+            grad.setColorAt(1.0, QColor("#A855F7"))
+            p.setPen(QPen(grad, 2.5))
+            p.drawLine(QPointF(divider_x, oy - 8), QPointF(divider_x, oy + h + 8))
+
+            cy = oy + h / 2.0
+            p.setPen(QPen(QColor("#38BDF8"), 2.2))
+            p.setBrush(QColor(11, 17, 32, 235))
+            p.drawEllipse(QPointF(divider_x, cy), 15, 15)
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(90, 170, 255, 235))
-            p.drawEllipse(QPointF(divider_x, oy + h / 2.0), 9, 9)
-            p.setBrush(QColor(255, 255, 255, 240))
-            half = 4.5
-            p.drawPolygon([QPointF(divider_x - half, oy + h / 2.0 - 6),
-                           QPointF(divider_x - half, oy + h / 2.0 + 6),
-                           QPointF(divider_x - 10, oy + h / 2.0)])
-            p.drawPolygon([QPointF(divider_x + half, oy + h / 2.0 - 6),
-                           QPointF(divider_x + half, oy + h / 2.0 + 6),
-                           QPointF(divider_x + 10, oy + h / 2.0)])
-            self._chip(p, "A · " + ("原图" if self._side_a == "orig" else "SVG"),
-                       max(ox, 8), 8)
-            label_b = "SVG" if self._side_b == "svg" else "原图"
-            if self._processing and self._live is not None:
-                label_b = "SVG 生成中"
-            self._chip(p, "B · " + label_b, min(ox + w, W - 8) - 260, 8)
+            p.setBrush(QColor("#38BDF8"))
+            p.drawPolygon(QPolygonF([
+                QPointF(divider_x - 3.5, cy - 5.5),
+                QPointF(divider_x - 9.5, cy),
+                QPointF(divider_x - 3.5, cy + 5.5),
+            ]))
+            p.setBrush(QColor("#A855F7"))
+            p.drawPolygon(QPolygonF([
+                QPointF(divider_x + 3.5, cy - 5.5),
+                QPointF(divider_x + 9.5, cy),
+                QPointF(divider_x + 3.5, cy + 5.5),
+            ]))
+
+            self._chip(p, "A", label_a, max(ox + 12, 12), max(oy + 12, 12), "#38BDF8", False)
+            self._chip(p, "B", label_b, min(ox + w - 12, W - 12), max(oy + 12, 12), "#A855F7", True)
 
         elif self._mode == "side":
             a = self._pick(self._side_a)
@@ -241,27 +378,29 @@ class CompareView(QWidget):
             ra = QRectF(ox, oy, w, h)
             rb = QRectF(self.width() - ox - w, oy, w, h)
             p.save()
-            _checker(p, QRect(0, 0, int(self.width() / 2), H))
-            p.setClipRect(QRectF(0, 0, self.width() / 2.0, H))
+            _checker(p, ra.toRect())
+            p.setClipRect(ra)
             if a:
                 _draw(p, ra, a)
             p.restore()
             p.save()
-            _checker(p, QRect(int(self.width() / 2), 0, int(self.width() / 2) + 1, H))
-            p.setClipRect(QRectF(self.width() / 2.0, 0, self.width() / 2.0, H))
+            _checker(p, rb.toRect())
+            p.setClipRect(rb)
             if b:
                 _draw(p, rb, b)
+            elif a:
+                p.setOpacity(0.55)
+                _draw(p, rb, a)
             p.restore()
-            p.setPen(QPen(QColor(70, 70, 80), 1))
-            p.drawLine(QPointF(self.width() / 2.0, 0), QPointF(self.width() / 2.0, H))
-            self._chip(p, "A · " + ("原图" if self._side_a == "orig" else "SVG"), max(ox, 8), 8)
-            self._chip(p, "B · " + ("SVG" if self._side_b == "svg" else "原图"),
-                       min(self.width() - ox - w, W - 8) - 260, 8)
+            p.setPen(QPen(QColor("#1E293B"), 1.5))
+            p.drawLine(QPointF(self.width() / 2.0, 8), QPointF(self.width() / 2.0, H - 8))
+            self._chip(p, "A", label_a, max(ra.left() + 10, 12), max(oy + 12, 12), "#38BDF8", False)
+            self._chip(p, "B", label_b, min(rb.right() - 10, W - 12), max(oy + 12, 12), "#A855F7", True)
 
         elif self._mode == "fade":
             a = self._pick(self._side_a)
             b = self._pick(self._side_b)
-            _checker(p, self.rect())
+            _checker(p, rect.toRect())
             if a:
                 _draw(p, rect, a)
             if b:
@@ -269,8 +408,8 @@ class CompareView(QWidget):
                 p.setOpacity(self._fade)
                 _draw(p, rect, b)
                 p.restore()
-            self._chip(p, f"淡入 {self._fade * 100:.0f}%（滚轮调节）",
-                       max(ox, 8), 8)
+            self._chip(p, "", tr("chip_fade", pct=int(self._fade * 100)),
+                       max(ox + 12, 12), max(oy + 12, 12), "#38BDF8", False)
 
         elif self._mode == "diff":
             a = self._pick("orig")
@@ -278,34 +417,37 @@ class CompareView(QWidget):
             diff = self._diff_pixmap(a, b, (int(w), int(h)))
             p.save()
             p.setClipRect(rect)
-            _checker(p, self.rect())
+            _checker(p, rect.toRect())
             if diff:
                 _draw(p, rect, diff)
+            elif a:
+                _draw(p, rect, a)
             p.restore()
-            self._chip(p, "差分视图（红色 = 差异）", max(ox, 8), 8)
+            self._chip(p, "Δ", tr("chip_diff"), max(ox + 12, 12), max(oy + 12, 12), "#F43F5E", False)
 
         elif self._mode == "toggle":
             src = self._side_b if self._hold else self._side_a
             pm = self._pick(src)
             p.save()
             p.setClipRect(rect)
-            _checker(p, self.rect())
+            _checker(p, rect.toRect())
             if pm:
                 _draw(p, rect, pm)
             p.restore()
-            self._chip(p, ("B · 按住空格中" if self._hold else "A · 松开空格回原图"),
-                       max(ox, 8), 8)
+            txt = tr("chip_toggle_b") if self._hold else tr("chip_toggle_a")
+            self._chip(p, "", txt, max(ox + 12, 12), max(oy + 12, 12),
+                       "#A855F7" if self._hold else "#38BDF8", False)
 
         if self._processing and self._live_text:
             f = QFont(self.font())
             f.setBold(True)
             p.setFont(f)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(10, 10, 14, 200))
-            tw = p.fontMetrics().horizontalAdvance(self._live_text) + 24
-            p.drawRoundedRect(QRectF(W / 2 - tw / 2, H - 44, tw, 30), 8, 8)
-            p.setPen(QColor(240, 240, 245))
-            p.drawText(QRectF(0, H - 44, W, 30), Qt.AlignCenter, self._live_text)
+            p.setPen(QPen(QColor("#38BDF8"), 1.0))
+            p.setBrush(QColor(11, 17, 32, 225))
+            tw = p.fontMetrics().horizontalAdvance(self._live_text) + 28
+            p.drawRoundedRect(QRectF(W / 2 - tw / 2, H - 46, tw, 32), 10, 10)
+            p.setPen(QColor("#E0F2FE"))
+            p.drawText(QRectF(0, H - 46, W, 32), Qt.AlignCenter, self._live_text)
 
     # ------------------------------------------------------------------ diff
     def _diff_pixmap(self, a: QPixmap, b: QPixmap, size) -> QPixmap:
@@ -316,18 +458,19 @@ class CompareView(QWidget):
             return self._diff_cache
         import numpy as np
         try:
-            wa, ha = size[0] // 1, size[1] // 1
             ia = a.toImage().scaled(min(size[0], 1024), min(size[1], 1024),
                                     Qt.KeepAspectRatioByExpanding).convertToFormat(
                                         QImage.Format_RGBA8888)
             ib = b.toImage().scaled(ia.width(), ia.height(),
                                     Qt.IgnoreAspectRatio).convertToFormat(
                                         QImage.Format_RGBA8888)
+
             def to_arr(img):
                 w, h = img.width(), img.height()
                 ptr = img.constBits()
                 arr = np.frombuffer(ptr, dtype=np.uint8, count=img.sizeInBytes())
                 return arr.reshape(h, img.bytesPerLine() // 4 * 4)[:, :w * 4].reshape(h, w, 4)
+
             aa = to_arr(ia).astype(np.int16)
             bb = to_arr(ib).astype(np.int16)
             d = np.abs(aa[:, :, :3] - bb[:, :, :3]).max(axis=2)
@@ -384,18 +527,11 @@ class CompareView(QWidget):
         self.update()
 
     def wheelEvent(self, e):
-        if self._mode == "fade" and not e.modifiers() & Qt.ControlModifier:
-            self._fade = max(0.0, min(1.0,
-                self._fade - e.angleDelta().y() / 2400.0))
+        if self._mode == "fade" and not (e.modifiers() & Qt.ControlModifier):
+            self._fade = max(0.0, min(1.0, self._fade - e.angleDelta().y() / 2400.0))
             self.update()
             return
-        old = self._zoom
-        self._zoom = max(0.05, min(40.0,
-            self._zoom * (1.0 + e.angleDelta().y() / 1200.0)))
-        # keep the point under the cursor steady
-        c = QPointF(self.width() / 2.0, self.height() / 2.0) + self._pan
-        cursor = e.position()
-        self._pan = (cursor - c) * 0 + self._pan  # pan unchanged; simple zoom
+        self._zoom = max(0.05, min(40.0, self._zoom * (1.0 + e.angleDelta().y() / 1200.0)))
         self.update()
 
     def keyPressEvent(self, e):
@@ -413,9 +549,7 @@ class CompareView(QWidget):
         elif e.key() == Qt.Key_F:
             self.fit()
         elif e.key() == Qt.Key_1:
-            self._zoom = 1.0
-            self._pan = QPointF(0, 0)
-            self.update()
+            self.zoom_100()
         else:
             super().keyPressEvent(e)
 
@@ -438,5 +572,3 @@ class CompareView(QWidget):
             if url.isLocalFile():
                 self.imageDropped.emit(url.toLocalFile())
                 break
-
-    imageDropped = Signal(str)

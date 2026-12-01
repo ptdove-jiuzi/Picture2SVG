@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="50%" stop-color="#131C38"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <linearGradient id="leftSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#172033"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <linearGradient id="rightBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="vecLayer1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="vecLayer2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="sunGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="50%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="beamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Rounded App Tile -->
+  <rect x="28" y="28" width="456" height="456" rx="104" ry="104" fill="url(#bgGrad)" stroke="url(#rimGrad)" stroke-width="10"/>
+
+  <!-- LEFT HALF BACKGROUND (Rounded Left Corners path: x=46..256, y=46..466, r=86) -->
+  <path d="M 132 46 L 256 46 L 256 466 L 132 466 A 86 86 0 0 1 46 380 L 46 132 A 86 86 0 0 1 132 46 Z"
+        fill="url(#leftSky)"/>
+
+  <!-- RIGHT HALF BACKGROUND (Rounded Right Corners path: x=256..466, y=46..466, r=86) -->
+  <path d="M 256 46 L 380 46 A 86 86 0 0 1 466 132 L 466 380 A 86 86 0 0 1 380 466 L 256 466 Z"
+        fill="url(#rightBg)"/>
+
+  <!-- LEFT SIDE: Pixelated Raster Aesthetic (kept strictly inside rounded left half) -->
+  <g fill="#475569" opacity="0.32">
+    <rect x="116" y="72" width="28" height="28"/>
+    <rect x="172" y="72" width="28" height="28"/>
+    <rect x="88"  y="100" width="28" height="28"/>
+    <rect x="144" y="100" width="28" height="28"/>
+    <rect x="200" y="100" width="28" height="28"/>
+    <rect x="60"  y="128" width="28" height="28"/>
+    <rect x="200" y="156" width="28" height="28"/>
+    <rect x="60"  y="184" width="28" height="28"/>
+  </g>
+
+  <!-- Pixelated Sun on Left -->
+  <g>
+    <rect x="120" y="116" width="26" height="26" rx="2" fill="#FBBF24"/>
+    <rect x="146" y="116" width="26" height="26" rx="2" fill="#F59E0B"/>
+    <rect x="94"  y="142" width="26" height="26" rx="2" fill="#FBBF24"/>
+    <rect x="120" y="142" width="26" height="26" rx="2" fill="#FEF08A"/>
+    <rect x="146" y="142" width="26" height="26" rx="2" fill="#FBBF24"/>
+    <rect x="172" y="142" width="26" height="26" rx="2" fill="#EA580C"/>
+    <rect x="94"  y="168" width="26" height="26" rx="2" fill="#F59E0B"/>
+    <rect x="120" y="168" width="26" height="26" rx="2" fill="#FBBF24"/>
+    <rect x="146" y="168" width="26" height="26" rx="2" fill="#EA580C"/>
+    <rect x="172" y="168" width="26" height="26" rx="2" fill="#D97706"/>
+    <rect x="120" y="194" width="26" height="26" rx="2" fill="#EA580C"/>
+    <rect x="146" y="194" width="26" height="26" rx="2" fill="#D97706"/>
+  </g>
+
+  <!-- Pixelated Stepped Mountain on Left (clipped to rounded bottom-left corner) -->
+  <g fill="#3B82F6">
+    <rect x="150" y="244" width="28" height="28"/>
+    <rect x="122" y="272" width="84" height="28"/>
+    <rect x="94"  y="300" width="140" height="28"/>
+    <rect x="66"  y="328" width="190" height="28"/>
+  </g>
+  <path d="M 46 356 L 256 356 L 256 466 L 132 466 A 86 86 0 0 1 46 380 Z" fill="#1D4ED8"/>
+
+  <!-- Subtle Pixel Grid Lines on Left -->
+  <g stroke="#0B1120" stroke-width="2.5" opacity="0.35">
+    <line x1="94"  y1="56" x2="94"  y2="458"/>
+    <line x1="146" y1="46" x2="146" y2="466"/>
+    <line x1="198" y1="46" x2="198" y2="466"/>
+    <line x1="56" y1="142" x2="256" y2="142"/>
+    <line x1="46" y1="194" x2="256" y2="194"/>
+    <line x1="46" y1="246" x2="256" y2="246"/>
+    <line x1="46" y1="300" x2="256" y2="300"/>
+    <line x1="46" y1="356" x2="256" y2="356"/>
+    <line x1="56" y1="410" x2="256" y2="410"/>
+  </g>
+
+  <!-- RIGHT SIDE: Vector Blueprint Grid -->
+  <g stroke="#38BDF8" stroke-width="1.5" opacity="0.14">
+    <line x1="310" y1="46" x2="310" y2="466"/>
+    <line x1="364" y1="46" x2="364" y2="466"/>
+    <line x1="418" y1="64" x2="418" y2="448"/>
+    <line x1="256" y1="142" x2="466" y2="142"/>
+    <line x1="256" y1="220" x2="466" y2="220"/>
+    <line x1="256" y1="298" x2="466" y2="298"/>
+  </g>
+
+  <!-- RIGHT SIDE: Back Purple Vector Layer (clipped cleanly to bottom-right rounded corner) -->
+  <path d="M 256 304 C 312 232, 388 220, 466 272 L 466 380 A 86 86 0 0 1 380 466 L 256 466 Z"
+        fill="url(#vecLayer2)" opacity="0.9"/>
+
+  <!-- RIGHT SIDE: Front Cyan-Blue Vector Layer (clipped cleanly to bottom-right rounded corner) -->
+  <path d="M 256 352 C 318 292, 390 320, 466 250 L 466 380 A 86 86 0 0 1 380 466 L 256 466 Z"
+        fill="url(#vecLayer1)"/>
+
+  <!-- Crisp Vector Sun with Golden Halo -->
+  <circle cx="356" cy="158" r="44" fill="url(#sunGrad)" stroke="#FEF9C3" stroke-width="4.5"/>
+
+  <!-- Glowing Bezier Curve + Tangent Handles -->
+  <path d="M 256 352 C 318 292, 390 320, 450 258"
+        fill="none" stroke="#22D3EE" stroke-width="7.5" stroke-linecap="round"/>
+
+  <!-- Bezier Tangent Handle Line & Control Points -->
+  <line x1="312" y1="242" x2="394" y2="318" stroke="#F472B6" stroke-width="4.5" stroke-dasharray="7 5"/>
+  <circle cx="312" cy="242" r="10" fill="#F472B6" stroke="#FFFFFF" stroke-width="3.5"/>
+  <circle cx="394" cy="318" r="10" fill="#F472B6" stroke="#FFFFFF" stroke-width="3.5"/>
+
+  <!-- Vector Anchor Nodes (Squares) -->
+  <rect x="342" y="270" width="22" height="22" rx="5" ry="5" fill="#0F172A" stroke="#22D3EE" stroke-width="5"/>
+  <rect x="428" y="244" width="20" height="20" rx="5" ry="5" fill="#22D3EE" stroke="#FFFFFF" stroke-width="4"/>
+
+  <!-- Top-Right "SVG" Pill Badge (Pure Vector Paths for S-V-G — no font dependency!) -->
+  <rect x="314" y="66" width="108" height="38" rx="12" ry="12" fill="#0EA5E9" fill-opacity="0.22" stroke="#38BDF8" stroke-width="2.5"/>
+  <g fill="none" stroke="#E0F2FE" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Letter S -->
+    <path d="M 347 77 C 343 75, 335 76, 335 81 C 335 86, 348 85, 348 91 C 348 96, 338 97, 334 94"/>
+    <!-- Letter V -->
+    <path d="M 358 76 L 366 95 L 374 76"/>
+    <!-- Letter G -->
+    <path d="M 399 78 C 394 74, 384 76, 384 85 C 384 94, 394 96, 400 93 L 400 86 L 393 86"/>
+  </g>
+
+  <!-- CENTER A/B SPLIT DIVIDER LINE & HANDLE -->
+  <line x1="256" y1="34" x2="256" y2="478" stroke="url(#beamGrad)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="36" fill="#0F172A" stroke="#38BDF8" stroke-width="7"/>
+  <polygon points="246,241 230,256 246,271" fill="#38BDF8"/>
+  <polygon points="266,241 282,256 266,271" fill="#A855F7"/>
+</svg>

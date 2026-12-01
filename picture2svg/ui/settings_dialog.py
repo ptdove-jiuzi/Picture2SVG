@@ -1,15 +1,28 @@
 # -*- coding: utf-8 -*-
-"""Settings dialog: inference / model management / DeepSeek API / about."""
-import os
-
+"""Settings dialog: Language & Inference, Runtime Environment (Official PyTorch), Model Directory, DeepSeek API, About."""
 from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-                               QProgressDialog, QPushButton, QSpinBox, QTabWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
-from picture2svg.core import model_manager
-from picture2svg.core.runner import memory_info, recommend_precision
+from picture2svg.core import env_manager, model_manager
+from picture2svg.core.hw_probe import gpu_info, memory_info, recommend_precision
+from picture2svg.i18n import current_lang, set_lang, tr
+from picture2svg.ui.icons import app_icon, app_logo_pixmap
 
 
 class DownloadThread(QThread):
@@ -35,15 +48,15 @@ class DownloadThread(QThread):
                     f"{info.get('name')}: {done/1e6:.0f}/{total/1e6:.0f} MB "
                     f"({spd:.1f} MB/s)")
             elif kind in ("file_done",):
-                self.progress.emit(f"完成: {info.get('name')}")
+                self.progress.emit(f"● {info.get('name')}")
             elif kind in ("retry", "err"):
-                self.progress.emit(f"重试: {info.get('name')} {info.get('error','')}")
+                self.progress.emit(f"Retry: {info.get('name')} {info.get('error','')}")
             elif kind == "start":
                 gb = info.get("total_missing", 0) / 1e9
-                self.progress.emit(f"开始下载/校验，缺少约 {gb:.2f} GB")
+                self.progress.emit(f"Downloading (~{gb:.2f} GB remaining)…")
             elif kind == "finished":
-                self.progress.emit("校验完成 ✓" if info.get("ok")
-                                    else "校验失败 ✗")
+                self.progress.emit("● Verified" if info.get("ok") else "● Verification failed")
+
         try:
             dl = model_manager.ModelDownloader(
                 self.model_dir, self.source, progress=cb,
@@ -51,8 +64,200 @@ class DownloadThread(QThread):
             ok = dl.run()
             self.finished_ok.emit(ok)
         except Exception as e:
-            self.progress.emit(f"错误: {e}")
+            self.progress.emit(f"Error: {e}")
             self.finished_ok.emit(False)
+
+
+class RuntimeInstallThread(QThread):
+    logLine = Signal(str)
+    progress = Signal(int, str)
+    finishedResult = Signal(bool, str)
+
+    def __init__(self, runtime_dir: str, profile: str, use_mirror: bool):
+        super().__init__()
+        self.runtime_dir = runtime_dir
+        self.profile = profile
+        self.use_mirror = use_mirror
+        self._cancel = False
+        self._installer = None
+
+    def cancel(self):
+        self._cancel = True
+        if self._installer:
+            self._installer.cancel()
+
+    def run(self):
+        self._installer = env_manager.RuntimeInstaller(
+            runtime_dir=self.runtime_dir,
+            profile=self.profile,
+            use_pypi_mirror=self.use_mirror,
+            on_log=self.logLine.emit,
+            on_progress=self.progress.emit,
+            should_cancel=lambda: self._cancel,
+        )
+        ok, summary = self._installer.run()
+        self.finishedResult.emit(ok, summary)
+
+
+class RuntimeWidget(QWidget):
+    changed = Signal()
+
+    def __init__(self, settings, parent=None):
+        super().__init__(parent)
+        self.settings = settings
+        self._thread: RuntimeInstallThread = None
+
+        lay = QFormLayout(self)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(10)
+
+        self.lbl_dir = QLabel()
+        self.dir_edit = QLineEdit(settings.get("runtime_dir", ""))
+        self.browse_btn = QPushButton()
+        self.browse_btn.clicked.connect(self._browse)
+        row = QHBoxLayout()
+        row.addWidget(self.dir_edit, 1)
+        row.addWidget(self.browse_btn)
+        wrap = QWidget()
+        wrap.setLayout(row)
+        lay.addRow(self.lbl_dir, wrap)
+
+        self.lbl_status_title = QLabel()
+        self.status_label = QLabel()
+        self.status_label.setWordWrap(True)
+        lay.addRow(self.lbl_status_title, self.status_label)
+
+        self.lbl_prof = QLabel()
+        self.prof_combo = QComboBox()
+        self.prof_combo.addItem("", "cuda124")
+        self.prof_combo.addItem("", "cpu")
+        gi = gpu_info()
+        saved_prof = settings.get("runtime_profile", "auto")
+        if saved_prof not in ("cuda124", "cpu"):
+            saved_prof = "cuda124" if gi.get("cuda_available") else "cpu"
+        self.prof_combo.setCurrentIndex(0 if saved_prof == "cuda124" else 1)
+        lay.addRow(self.lbl_prof, self.prof_combo)
+
+        self.lbl_pypi = QLabel()
+        self.pypi_combo = QComboBox()
+        self.pypi_combo.addItem("", False)
+        self.pypi_combo.addItem("", True)
+        self.pypi_combo.setCurrentIndex(1 if settings.get("use_pypi_mirror", False) else 0)
+        lay.addRow(self.lbl_pypi, self.pypi_combo)
+
+        act_row = QHBoxLayout()
+        self.install_btn = QPushButton()
+        self.install_btn.setStyleSheet(
+            "QPushButton { background:#0284C7; color:#FFFFFF; border:1px solid #38BDF8; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            "QPushButton:hover { background:#0369A1; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
+        self.install_btn.clicked.connect(self._install)
+        self.check_btn = QPushButton()
+        self.check_btn.clicked.connect(self._refresh_status)
+        act_row.addWidget(self.install_btn, 1)
+        act_row.addWidget(self.check_btn)
+        w_act = QWidget()
+        w_act.setLayout(act_row)
+        lay.addRow("", w_act)
+
+        self.prog_bar = QProgressBar()
+        self.prog_bar.setRange(0, 100)
+        self.prog_bar.setValue(0)
+        self.prog_bar.setFixedHeight(14)
+        self.prog_bar.setVisible(False)
+        lay.addRow("", self.prog_bar)
+
+        self.prog_label = QLabel("")
+        self.prog_label.setStyleSheet("color:#38BDF8; font-size:11.5px;")
+        self.prog_label.setWordWrap(True)
+        lay.addRow("", self.prog_label)
+
+        self.log_box = QPlainTextEdit()
+        self.log_box.setReadOnly(True)
+        self.log_box.setMaximumHeight(110)
+        self.log_box.setStyleSheet(
+            "QPlainTextEdit { background:#0B0F19; color:#94A3B8; border:1px solid #1E293B; "
+            "border-radius:6px; font-family:Consolas, monospace; font-size:11px; }"
+        )
+        lay.addRow("", self.log_box)
+
+        self.note_label = QLabel()
+        self.note_label.setStyleSheet("color:#64748B; font-size:11px;")
+        self.note_label.setWordWrap(True)
+        lay.addRow("", self.note_label)
+
+        self.retranslate()
+
+    def retranslate(self):
+        self.lbl_dir.setText(tr("lbl_runtime_dir"))
+        self.browse_btn.setText(tr("btn_browse"))
+        self.lbl_status_title.setText(tr("lbl_runtime_status"))
+        self.lbl_prof.setText(tr("lbl_runtime_profile"))
+        self.prof_combo.setItemText(0, tr("prof_cuda124"))
+        self.prof_combo.setItemText(1, tr("prof_cpu"))
+        self.lbl_pypi.setText(tr("lbl_pypi_source"))
+        self.pypi_combo.setItemText(0, tr("pypi_official"))
+        self.pypi_combo.setItemText(1, tr("pypi_mirror"))
+        self.install_btn.setText(tr("btn_install_env"))
+        self.check_btn.setText(tr("btn_recheck_env"))
+        self.note_label.setText(tr("env_note"))
+        self._refresh_status()
+
+    def _browse(self):
+        d = QFileDialog.getExistingDirectory(
+            self, tr("lbl_runtime_dir"), self.dir_edit.text() or "")
+        if d:
+            self.dir_edit.setText(d)
+            self.settings["runtime_dir"] = d
+            self.settings.save()
+            self._refresh_status()
+            self.changed.emit()
+
+    def _refresh_status(self):
+        d = self.dir_edit.text().strip()
+        info = env_manager.validate_runtime_dir(d)
+        if info["ok"]:
+            self.status_label.setText(f"● {info['summary']}")
+            self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
+        else:
+            self.status_label.setText(f"● {info['summary']}")
+            self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
+
+    def _install(self):
+        d = self.dir_edit.text().strip()
+        if not d:
+            return
+        prof = self.prof_combo.currentData()
+        mirror = bool(self.pypi_combo.currentData())
+        self.settings["runtime_dir"] = d
+        self.settings["runtime_profile"] = prof
+        self.settings["use_pypi_mirror"] = mirror
+        self.settings.save()
+
+        self.log_box.clear()
+        self.prog_bar.setValue(0)
+        self.prog_bar.setVisible(True)
+        self.install_btn.setEnabled(False)
+        self.check_btn.setEnabled(False)
+
+        self._thread = RuntimeInstallThread(d, prof, mirror)
+        self._thread.logLine.connect(self.log_box.appendPlainText)
+        self._thread.progress.connect(self._on_prog)
+        self._thread.finishedResult.connect(self._on_done)
+        self._thread.start()
+
+    def _on_prog(self, pct: int, msg: str):
+        self.prog_bar.setValue(max(0, min(100, pct)))
+        self.prog_label.setText(msg)
+
+    def _on_done(self, ok: bool, summary: str):
+        self.install_btn.setEnabled(True)
+        self.check_btn.setEnabled(True)
+        self.prog_label.setText(("● " if not summary.startswith("●") else "") + summary)
+        self._refresh_status()
+        self.changed.emit()
 
 
 class ModelWidget(QWidget):
@@ -63,32 +268,36 @@ class ModelWidget(QWidget):
         self.settings = settings
         self._dl_thread = None
         lay = QFormLayout(self)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(12)
 
+        self.lbl_dir = QLabel()
         self.dir_edit = QLineEdit(settings.get("model_dir", ""))
-        browse = QPushButton("浏览…")
-        browse.clicked.connect(self._browse)
+        self.browse_btn = QPushButton()
+        self.browse_btn.clicked.connect(self._browse)
         row = QHBoxLayout()
         row.addWidget(self.dir_edit, 1)
-        row.addWidget(browse)
+        row.addWidget(self.browse_btn)
         wrap = QWidget()
         wrap.setLayout(row)
-        lay.addRow("模型目录:", wrap)
+        lay.addRow(self.lbl_dir, wrap)
 
+        self.lbl_status_title = QLabel()
         self.status_label = QLabel()
         self.status_label.setWordWrap(True)
-        lay.addRow("校验状态:", self.status_label)
+        lay.addRow(self.lbl_status_title, self.status_label)
 
         src_row = QHBoxLayout()
         self.source_combo = QComboBox()
-        self.source_combo.addItem("hf-mirror（国内镜像，推荐）", "hf-mirror")
-        self.source_combo.addItem("HuggingFace 官方", "hf")
-        self.source_combo.addItem("ModelScope 官方", "modelscope")
+        self.source_combo.addItem("", "hf-mirror")
+        self.source_combo.addItem("", "hf")
+        self.source_combo.addItem("", "modelscope")
         idx = self.source_combo.findData(settings.get("download_source"))
         if idx >= 0:
             self.source_combo.setCurrentIndex(idx)
-        self.dl_btn = QPushButton("下载 / 继续下载")
+        self.dl_btn = QPushButton()
         self.dl_btn.clicked.connect(self._download)
-        self.open_repo_btn = QPushButton("打开官方仓库")
+        self.open_repo_btn = QPushButton()
         self.open_repo_btn.clicked.connect(self._open_repo)
         src_row.addWidget(self.source_combo, 1)
         src_row.addWidget(self.dl_btn)
@@ -98,24 +307,31 @@ class ModelWidget(QWidget):
         lay.addRow("", w2)
 
         self.progress_label = QLabel("")
-        self.progress_label.setStyleSheet("color:#9a9aa6;")
+        self.progress_label.setStyleSheet("color:#94A3B8;")
         lay.addRow("", self.progress_label)
 
-        note = QLabel(
-            "说明：Picture2SVG 不内置也不分发模型权重。\n"
-            "模型 baidu/Unlimited-SVG（MIT 许可，约 6.67 GB）来自官方仓库，"
-            "可由本软件代为下载（断点续传），也可自行下载后指定目录。\n"
-            "首次使用时本软件会自动对官方代码打一处设备兼容补丁（保留 .bak 备份）。")
-        note.setStyleSheet("color:#8a8a95;")
-        note.setWordWrap(True)
-        lay.addRow("", note)
+        self.note_label = QLabel()
+        self.note_label.setStyleSheet("color:#94A3B8; line-height:1.4;")
+        self.note_label.setWordWrap(True)
+        lay.addRow("", self.note_label)
 
+        self.retranslate()
+
+    def retranslate(self):
+        self.lbl_dir.setText(tr("lbl_model_dir"))
+        self.browse_btn.setText(tr("btn_browse"))
+        self.lbl_status_title.setText(tr("lbl_model_status"))
+        self.source_combo.setItemText(0, tr("src_mirror"))
+        self.source_combo.setItemText(1, tr("src_hf"))
+        self.source_combo.setItemText(2, tr("src_ms"))
+        self.dl_btn.setText(tr("btn_download"))
+        self.open_repo_btn.setText(tr("btn_open_repo"))
+        self.note_label.setText(tr("model_note"))
         self._refresh_status()
 
     def _browse(self):
-        from PySide6.QtWidgets import QFileDialog
-        d = QFileDialog.getExistingDirectory(self, "选择模型目录（Unlimited-SVG 快照所在文件夹）",
-                                             self.dir_edit.text() or "")
+        d = QFileDialog.getExistingDirectory(
+            self, tr("lbl_model_dir"), self.dir_edit.text() or "")
         if d:
             self.dir_edit.setText(d)
             self.settings["model_dir"] = d
@@ -127,18 +343,17 @@ class ModelWidget(QWidget):
         d = self.dir_edit.text()
         ok, missing = model_manager.validate_model_dir(d)
         if ok:
-            self.status_label.setText("✓ 模型文件齐全，可以使用")
-            self.status_label.setStyleSheet("color:#3ecf6e;")
+            self.status_label.setText(tr("model_ok"))
+            self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
         else:
             left = model_manager.missing_bytes(d) / 1e9
             self.status_label.setText(
-                f"✗ 缺少 {len(missing)} 个文件（约 {left:.2f} GB），"
-                f"例如：{', '.join(missing[:3])}")
-            self.status_label.setStyleSheet("color:#e06c60;")
+                tr("model_missing", n=len(missing), gb=left, files=", ".join(missing[:3])))
+            self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
 
     def _open_repo(self):
-        from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl("https://huggingface.co/baidu/Unlimited-SVG"))
 
     def _download(self):
@@ -146,7 +361,7 @@ class ModelWidget(QWidget):
         self.settings.save()
         self._dl_thread = DownloadThread(self.dir_edit.text(),
                                          self.source_combo.currentData())
-        self.progress_label.setText("准备下载…")
+        self.progress_label.setText(tr("dl_prep"))
         self._dl_thread.progress.connect(self.progress_label.setText)
         self._dl_thread.finished_ok.connect(self._dl_finished)
         self.dl_btn.setEnabled(False)
@@ -156,145 +371,301 @@ class ModelWidget(QWidget):
         self.dl_btn.setEnabled(True)
         self._refresh_status()
         if ok:
-            self.progress_label.setText("下载完成，模型已就绪 ✓")
+            self.progress_label.setText(tr("dl_done"))
         self.changed.emit()
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, settings, parent=None):
+    def __init__(self, settings, parent=None, initial_tab: int = 0):
         super().__init__(parent)
         self.settings = settings
-        self.setWindowTitle("设置 — Picture2SVG")
-        self.resize(560, 480)
+        self.setWindowIcon(app_icon())
+        self.resize(700, 560)
 
-        tabs = QTabWidget()
-        tabs.addTab(self._inference_tab(), "推理")
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._inference_tab(), "")
+        self.runtime_widget = RuntimeWidget(settings)
+        self.tabs.addTab(self.runtime_widget, "")
         self.model_widget = ModelWidget(settings)
-        tabs.addTab(self.model_widget, "模型")
-        tabs.addTab(self._api_tab(), "DeepSeek API")
-        tabs.addTab(self._about_tab(), "关于")
+        self.tabs.addTab(self.model_widget, "")
+        self.tabs.addTab(self._api_tab(), "")
+        self.tabs.addTab(self._about_tab(), "")
 
         btns = QHBoxLayout()
         btns.addStretch(1)
-        close = QPushButton("关闭")
-        close.clicked.connect(self.accept)
-        btns.addWidget(close)
+        self.close_btn = QPushButton()
+        self.close_btn.setStyleSheet(
+            "QPushButton { background:#2563EB; color:#FFFFFF; border:1px solid #38BDF8; "
+            "border-radius:6px; padding:7px 20px; font-weight:700; }"
+            "QPushButton:hover { background:#1D4ED8; }"
+        )
+        self.close_btn.clicked.connect(self.accept)
+        btns.addWidget(self.close_btn)
 
         lay = QVBoxLayout(self)
-        lay.addWidget(tabs)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(12)
+        lay.addWidget(self.tabs)
         lay.addLayout(btns)
 
-    # ---------------------------------------------------------------- tabs
+        self.retranslate()
+        if 0 <= initial_tab < self.tabs.count():
+            self.tabs.setCurrentIndex(initial_tab)
+
     def _inference_tab(self):
         w = QWidget()
         lay = QFormLayout(w)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(11)
         s = self.settings
 
+        self.lbl_lang = QLabel()
+        self.lang_combo = QComboBox()
+        self.lang_combo.addItem("English (Default)", "en")
+        self.lang_combo.addItem("简体中文 (Simplified Chinese)", "zh")
+        l_idx = self.lang_combo.findData(current_lang())
+        self.lang_combo.setCurrentIndex(max(l_idx, 0))
+        self.lang_combo.currentIndexChanged.connect(self._on_lang_combo_changed)
+        lay.addRow(self.lbl_lang, self.lang_combo)
+
+        self.lbl_dev = QLabel()
         self.device_combo = QComboBox()
-        self.device_combo.addItem("自动检测", "auto")
-        self.device_combo.addItem("CPU", "cpu")
-        self.device_combo.addItem("CUDA（NVIDIA 显卡）", "cuda")
+        self.device_combo.addItem("", "auto")
+        self.device_combo.addItem("", "cpu")
+        self.device_combo.addItem("", "cuda")
         idx = self.device_combo.findData(s.get("device", "auto"))
         self.device_combo.setCurrentIndex(max(idx, 0))
-        lay.addRow("计算设备:", self.device_combo)
+        lay.addRow(self.lbl_dev, self.device_combo)
 
+        self.gpu_label = QLabel()
+        self.gpu_label.setWordWrap(True)
+        lay.addRow("", self.gpu_label)
+
+        self.lbl_prec = QLabel()
         self.prec_combo = QComboBox()
-        self.prec_combo.addItem("自动（Windows 用 mmap，显存机器用 BF16）", "auto")
-        self.prec_combo.addItem("BF16 原味（需 ~8GB 空闲内存）", "bf16")
-        self.prec_combo.addItem("mmap 零拷贝（省内存，Windows 默认）", "mmap")
-        self.prec_combo.addItem("INT8 量化（仅 Linux 低内存）", "int8")
+        self.prec_combo.addItem("", "auto")
+        self.prec_combo.addItem("", "mmap")
+        self.prec_combo.addItem("", "bf16")
+        self.prec_combo.addItem("", "int8")
         idx = self.prec_combo.findData(s.get("precision", "auto"))
         self.prec_combo.setCurrentIndex(max(idx, 0))
-        lay.addRow("精度策略:", self.prec_combo)
+        lay.addRow(self.lbl_prec, self.prec_combo)
 
-        mem = memory_info()
-        rec = recommend_precision()
-        memlab = QLabel(f"当前空闲内存 {mem['avail_phys_gb']:.1f} GB / "
-                        f"Commit 余量 {mem['avail_page_gb']:.1f} GB · 建议: {rec}")
-        memlab.setStyleSheet("color:#8a8a95;")
-        lay.addRow("", memlab)
+        self.mem_label = QLabel()
+        self.mem_label.setStyleSheet("color:#64748B; font-size:11px;")
+        lay.addRow("", self.mem_label)
 
+        self.lbl_res = QLabel()
         self.res_combo = QComboBox()
-        self.res_combo.addItem("自动（CPU→1024 快速 / CUDA→2048 精细）", "auto")
-        self.res_combo.addItem("2048（官方推荐，CPU 上较慢）", "2048")
-        self.res_combo.addItem("1280（平衡）", "1280")
-        self.res_combo.addItem("1024（CPU 推荐）", "1024")
+        self.res_combo.addItem("", "auto")
+        self.res_combo.addItem("", "2048")
+        self.res_combo.addItem("", "1280")
+        self.res_combo.addItem("", "1024")
         idx = self.res_combo.findData(str(s.get("resolution", "auto")))
         self.res_combo.setCurrentIndex(max(idx, 0))
-        lay.addRow("推理分辨率:", self.res_combo)
+        lay.addRow(self.lbl_res, self.res_combo)
 
+        self.lbl_tokens = QLabel()
         self.tokens_spin = QSpinBox()
         self.tokens_spin.setRange(512, 40000)
         self.tokens_spin.setSingleStep(512)
         self.tokens_spin.setValue(int(s.get("max_new_tokens", 30000)))
-        lay.addRow("最大生成 token:", self.tokens_spin)
+        lay.addRow(self.lbl_tokens, self.tokens_spin)
 
+        self.lbl_temp = QLabel()
         self.temp_spin = QDoubleSpinBox()
         self.temp_spin.setRange(0.0, 1.0)
         self.temp_spin.setSingleStep(0.05)
         self.temp_spin.setValue(float(s.get("temperature", 0.0)))
-        lay.addRow("温度(0=贪心):", self.temp_spin)
-        templab = QLabel("图示/CAD/图表建议 0~0.3；照片风景建议 0.5~0.8（官方建议）")
-        templab.setStyleSheet("color:#8a8a95;")
-        lay.addRow("", templab)
+        lay.addRow(self.lbl_temp, self.temp_spin)
 
+        self.temp_hint_label = QLabel()
+        self.temp_hint_label.setStyleSheet("color:#64748B; font-size:11px;")
+        self.temp_hint_label.setWordWrap(True)
+        lay.addRow("", self.temp_hint_label)
+
+        self.lbl_threads = QLabel()
         self.threads_spin = QSpinBox()
         self.threads_spin.setRange(0, 64)
         self.threads_spin.setValue(int(s.get("cpu_threads", 0)))
-        lay.addRow("CPU 线程(0=全部):", self.threads_spin)
+        lay.addRow(self.lbl_threads, self.threads_spin)
 
+        self.lbl_lowmem = QLabel()
         self.lowmem_check = QComboBox()
-        self.lowmem_check.addItem("开启（默认）", True)
-        self.lowmem_check.addItem("关闭", False)
+        self.lowmem_check.addItem("", True)
+        self.lowmem_check.addItem("", False)
         self.lowmem_check.setCurrentIndex(0 if s.get("low_mem", True) else 1)
-        lay.addRow("低内存注意力分块:", self.lowmem_check)
+        lay.addRow(self.lbl_lowmem, self.lowmem_check)
 
+        self.lbl_idle = QLabel()
         self.idle_spin = QSpinBox()
         self.idle_spin.setRange(0, 240)
         self.idle_spin.setValue(int(s.get("idle_unload_min", 15)))
-        lay.addRow("空闲自动卸载(分钟,0=常驻):", self.idle_spin)
+        lay.addRow(self.lbl_idle, self.idle_spin)
         return w
 
     def _api_tab(self):
         w = QWidget()
         lay = QFormLayout(w)
+        lay.setContentsMargins(16, 16, 16, 16)
+        lay.setSpacing(12)
         s = self.settings
 
+        self.lbl_api_base = QLabel()
         self.base_edit = QLineEdit(s.get("api_base", "https://api.deepseek.com"))
-        lay.addRow("API Base:", self.base_edit)
+        lay.addRow(self.lbl_api_base, self.base_edit)
 
+        self.lbl_api_key = QLabel()
         self.key_edit = QLineEdit(s.get("api_key", ""))
         self.key_edit.setEchoMode(QLineEdit.Password)
-        lay.addRow("API Key:", self.key_edit)
+        self.key_edit.setPlaceholderText("sk-...")
+        lay.addRow(self.lbl_api_key, self.key_edit)
 
+        self.lbl_api_model = QLabel()
         self.model_combo = QComboBox()
         self.model_combo.setEditable(True)
+        preset_models = ["deepseek-chat", "DeepSeek-V4.1-flash", "deepseek-reasoner"]
+        self.model_combo.addItems(preset_models)
         self.model_combo.setCurrentText(s.get("api_model", "deepseek-chat"))
         self.model_combo.setMinimumWidth(220)
-        refresh = QPushButton("刷新模型列表")
-        refresh.clicked.connect(self._refresh_models)
-        test = QPushButton("测试连接")
-        test.clicked.connect(self._test_api)
+        self.btn_refresh_models = QPushButton()
+        self.btn_refresh_models.clicked.connect(self._refresh_models)
+        self.btn_test_api = QPushButton()
+        self.btn_test_api.clicked.connect(self._test_api)
         row = QHBoxLayout()
         row.addWidget(self.model_combo, 1)
-        row.addWidget(refresh)
-        row.addWidget(test)
+        row.addWidget(self.btn_refresh_models)
+        row.addWidget(self.btn_test_api)
         wrap = QWidget()
         wrap.setLayout(row)
-        lay.addRow("模型:", wrap)
+        lay.addRow(self.lbl_api_model, wrap)
 
         self.api_status = QLabel("")
         self.api_status.setWordWrap(True)
         lay.addRow("", self.api_status)
 
-        note = QLabel(
-            "默认为 DeepSeek 官方 API（OpenAI 兼容）。填入你的 API Key 即可使用"
-            "「AI 图层命名 / 编排」：拆分完成后由大模型读取每层结构描述，"
-            "自动给出专业图层名与分组。Key 只保存在本机配置文件。")
-        note.setStyleSheet("color:#8a8a95;")
-        note.setWordWrap(True)
-        lay.addRow("", note)
+        self.api_note_label = QLabel()
+        self.api_note_label.setStyleSheet("color:#94A3B8;")
+        self.api_note_label.setWordWrap(True)
+        lay.addRow("", self.api_note_label)
         return w
+
+    def _about_tab(self):
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(20, 20, 20, 20)
+        lay.setSpacing(12)
+
+        top = QHBoxLayout()
+        logo = QLabel()
+        logo.setPixmap(app_logo_pixmap(56))
+        top.addWidget(logo)
+        import picture2svg
+        title = QLabel(
+            f"<div style='font-size:18px;font-weight:800;color:#F8FAFC;'>Picture2SVG</div>"
+            f"<div style='color:#38BDF8;font-size:12px;'>Version {picture2svg.__version__} · MIT Open Source</div>"
+        )
+        title.setTextFormat(Qt.RichText)
+        top.addWidget(title, 1)
+        lay.addLayout(top)
+
+        self.about_body_label = QLabel()
+        self.about_body_label.setTextFormat(Qt.RichText)
+        self.about_body_label.setOpenExternalLinks(True)
+        self.about_body_label.setWordWrap(True)
+        lay.addWidget(self.about_body_label)
+        lay.addStretch(1)
+        return w
+
+    def _on_lang_combo_changed(self, _index: int):
+        set_lang(self.lang_combo.currentData())
+        self.retranslate()
+
+    def retranslate(self):
+        self.setWindowTitle(tr("settings_title"))
+        self.tabs.setTabText(0, tr("tab_general"))
+        self.tabs.setTabText(1, tr("tab_env"))
+        self.tabs.setTabText(2, tr("tab_model"))
+        self.tabs.setTabText(3, tr("tab_api"))
+        self.tabs.setTabText(4, tr("tab_about"))
+        self.close_btn.setText(tr("btn_close"))
+
+        self.lbl_lang.setText(tr("lbl_language"))
+        self.lbl_dev.setText(tr("lbl_device"))
+        self.device_combo.setItemText(0, tr("dev_auto"))
+        self.device_combo.setItemText(1, tr("dev_cpu"))
+        self.device_combo.setItemText(2, tr("dev_cuda"))
+
+        gi = gpu_info()
+        if gi["cuda_available"]:
+            self.gpu_label.setText(
+                tr("gpu_probe_ok", name=gi["name"], vram=gi["vram_gb"], cuda="12.4"))
+            self.gpu_label.setStyleSheet("color:#34D399; font-size:11px; font-weight:600;")
+        else:
+            self.gpu_label.setText(tr("gpu_probe_none", cuda="12.4"))
+            self.gpu_label.setStyleSheet("color:#38BDF8; font-size:11px;")
+
+        self.lbl_prec.setText(tr("lbl_precision"))
+        self.prec_combo.setItemText(0, tr("prec_auto"))
+        self.prec_combo.setItemText(1, tr("prec_mmap"))
+        self.prec_combo.setItemText(2, tr("prec_bf16"))
+        self.prec_combo.setItemText(3, tr("prec_int8"))
+
+        mem = memory_info()
+        rec = recommend_precision()
+        self.mem_label.setText(
+            tr("lbl_mem_probe", phys=mem["avail_phys_gb"],
+               page=mem["avail_page_gb"], rec=rec))
+
+        self.lbl_res.setText(tr("lbl_resolution"))
+        self.res_combo.setItemText(0, tr("res_auto"))
+        self.res_combo.setItemText(1, tr("res_2048"))
+        self.res_combo.setItemText(2, tr("res_1280"))
+        self.res_combo.setItemText(3, tr("res_1024"))
+
+        self.lbl_tokens.setText(tr("lbl_max_tokens"))
+        self.lbl_temp.setText(tr("lbl_temp"))
+        self.temp_hint_label.setText(tr("lbl_temp_hint"))
+        self.lbl_threads.setText(tr("lbl_threads"))
+        self.lbl_lowmem.setText(tr("lbl_lowmem"))
+        self.lowmem_check.setItemText(0, tr("opt_on"))
+        self.lowmem_check.setItemText(1, tr("opt_off"))
+        self.lbl_idle.setText(tr("lbl_idle"))
+
+        self.runtime_widget.retranslate()
+        self.model_widget.retranslate()
+
+        self.lbl_api_base.setText(tr("lbl_api_base"))
+        self.lbl_api_key.setText(tr("lbl_api_key"))
+        self.lbl_api_model.setText(tr("lbl_api_model"))
+        self.btn_refresh_models.setText(tr("btn_refresh_models"))
+        self.btn_test_api.setText(tr("btn_test_api"))
+        self.api_note_label.setText(tr("api_note"))
+
+        if current_lang() == "zh":
+            body = (
+                "把位图变成<b>可编辑的分层矢量 SVG</b>：模型逐笔重绘，像 Photoshop 一样管理图层，"
+                "支持 A/B 滑动对比、直接导出 SVG / 分层 PSD / PNG，并支持 DeepSeek AI 智能命名。<br><br>"
+                "<b>模型来源声明 (Attribution)</b><br>"
+                "• 推理模型：<a style='color:#38BDF8;' href='https://huggingface.co/baidu/Unlimited-SVG'>"
+                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
+                "• 官方代码：<a style='color:#38BDF8;' href='https://github.com/baidu/Unlimited-SVG'>"
+                "github.com/baidu/Unlimited-SVG</a>（架构基于 DeepSeek-OCR）<br>"
+                "• 运行环境与模型权重均不由本软件内置，由用户在设置中通过官方仓库直链下载配置。"
+            )
+        else:
+            body = (
+                "Turn any raster image into <b>structured, editable, layered SVG</b>: "
+                "stroke-by-stroke vector redraw, Photoshop-style layer management, interactive A/B comparison, "
+                "direct Layered PSD / SVG / PNG export, and DeepSeek AI smart layer naming.<br><br>"
+                "<b>Model Attribution</b><br>"
+                "• Inference Model: <a style='color:#38BDF8;' href='https://huggingface.co/baidu/Unlimited-SVG'>"
+                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
+                "• Official Repository: <a style='color:#38BDF8;' href='https://github.com/baidu/Unlimited-SVG'>"
+                "github.com/baidu/Unlimited-SVG</a> (Built on DeepSeek-OCR)<br>"
+                "• Runtime environments and model weights are NOT bundled; users configure and download them directly from official repositories."
+            )
+        self.about_body_label.setText(body)
 
     def _refresh_models(self):
         from picture2svg.core.deepseek import DeepSeekClient
@@ -308,12 +679,11 @@ class SettingsDialog(QDialog):
             self.model_combo.addItems(models)
             if cur in models:
                 self.model_combo.setCurrentText(cur)
-            self.api_status.setText(f"已获取 {len(models)} 个模型：" +
-                                    ", ".join(models[:6]))
-            self.api_status.setStyleSheet("color:#3ecf6e;")
+            self.api_status.setText(f"● {len(models)} models: " + ", ".join(models[:6]))
+            self.api_status.setStyleSheet("color:#34D399;")
         except Exception as e:
-            self.api_status.setText(f"获取失败: {e}")
-            self.api_status.setStyleSheet("color:#e06c60;")
+            self.api_status.setText(f"● {e}")
+            self.api_status.setStyleSheet("color:#F87171;")
 
     def _test_api(self):
         from picture2svg.core.deepseek import DeepSeekClient
@@ -323,33 +693,11 @@ class SettingsDialog(QDialog):
         msg = client.test_connection()
         self.api_status.setText(msg)
         self.api_status.setStyleSheet(
-            "color:#3ecf6e;" if msg.startswith("OK") else "color:#e06c60;")
+            "color:#34D399;" if msg.startswith("OK") else "color:#F87171;")
 
-    def _about_tab(self):
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        import picture2svg
-        label = QLabel(
-            f"<h3>Picture2SVG</h3>版本 {picture2svg.__version__}<br><br>"
-            "把图片变成<strong>可编辑的分层 SVG</strong>：模型逐笔重绘，"
-            "图层像 Photoshop 一样管理，导出 SVG / 分层 PSD / PNG。<br><br>"
-            "<b>模型来源（重要）</b><br>"
-            "推理模型：<a href='https://huggingface.co/baidu/Unlimited-SVG'>"
-            "baidu/Unlimited-SVG</a> · Baidu Inc. · MIT License<br>"
-            "代码仓库：<a href='https://github.com/baidu/Unlimited-SVG'>"
-            "github.com/baidu/Unlimited-SVG</a>（其架构源自 DeepSeek-OCR）<br>"
-            "模型权重不由本软件分发，需用户自行从官方渠道获取。<br><br>"
-            "本软件代码采用 MIT License 开源。")
-        label.setTextFormat(Qt.RichText)
-        label.setOpenExternalLinks(True)
-        label.setWordWrap(True)
-        lay.addWidget(label)
-        lay.addStretch(1)
-        return w
-
-    # ---------------------------------------------------------------- save
     def accept(self):
         s = self.settings
+        set_lang(self.lang_combo.currentData())
         s["device"] = self.device_combo.currentData()
         s["precision"] = self.prec_combo.currentData()
         s["resolution"] = self.res_combo.currentData()
@@ -358,6 +706,9 @@ class SettingsDialog(QDialog):
         s["cpu_threads"] = self.threads_spin.value()
         s["low_mem"] = self.lowmem_check.currentData()
         s["idle_unload_min"] = self.idle_spin.value()
+        s["runtime_dir"] = self.runtime_widget.dir_edit.text().strip()
+        s["runtime_profile"] = self.runtime_widget.prof_combo.currentData()
+        s["use_pypi_mirror"] = bool(self.runtime_widget.pypi_combo.currentData())
         s["model_dir"] = self.dir_edit_for_save()
         s["download_source"] = self.model_widget.source_combo.currentData()
         s["api_base"] = self.base_edit.text().strip()

@@ -53,22 +53,6 @@ def main():
     }
     req_q: "queue.Queue" = queue.Queue()
 
-    def reader():
-        try:
-            for line in sys.stdin:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    req_q.put(json.loads(line))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-        req_q.put(None)
-
-    threading.Thread(target=reader, daemon=True).start()
-
     def respond(req, ok=True, **kw):
         obj = {"id": req.get("id"), "ok": bool(ok)}
         obj.update(kw)
@@ -78,6 +62,34 @@ def main():
         obj = {"event": name, "id": req.get("id")}
         obj.update(kw)
         send(obj)
+
+    def reader():
+        """Read stdin lines.
+
+        IMPORTANT: `abort` must be handled on this thread and never queued.
+        While a generation is running the main thread is blocked inside
+        generate_stream(), so a queued abort would not be seen until the
+        generation had already finished on its own.
+        """
+        try:
+            for line in sys.stdin:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if obj.get("cmd") == "abort":
+                    state["abort"].set()
+                    respond(obj)
+                    continue
+                req_q.put(obj)
+        except Exception:
+            pass
+        req_q.put(None)
+
+    threading.Thread(target=reader, daemon=True).start()
 
     from picture2svg.core.runner import ModelRunner, get_process_ram_mb
 

@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """QProcess bridge to the inference worker subprocess.
 
-Lifecycle:
-  ensure_started() spawns `python -u -m picture2svg.core.worker` (dev) or
-  `<exe> --worker` (packaged). Requests get incrementing ids; events are
-  dispatched through Qt signals. Idle timer sends `quit` after N minutes.
+In the lightweight single-file Picture2SVG.exe architecture, the GUI executable
+does NOT bundle multi-gigabyte PyTorch/CUDA DLLs. Instead, it launches the
+user's configured Runtime Environment python.exe (installed via Settings ->
+Runtime Environment from official python.org & pytorch.org links) and passes
+the bundled `worker_src` directory on PYTHONPATH.
 """
 import json
 import os
@@ -12,6 +13,20 @@ import sys
 import time
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
+
+from picture2svg.core.env_manager import resolve_python_exe
+from picture2svg.settings import SETTINGS
+
+
+def _worker_pythonpath() -> str:
+    """Return the root directory containing the `picture2svg` package source for the external worker."""
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        bundled_src = os.path.join(meipass, "worker_src")
+        if os.path.isdir(bundled_src):
+            return bundled_src
+        return meipass
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 class InferenceBridge(QObject):
@@ -36,13 +51,22 @@ class InferenceBridge(QObject):
         self._idle_timer = QTimer(self)
         self._idle_timer.setSingleShot(True)
         self._idle_timer.timeout.connect(self._on_idle)
-        self._last_active = 0.0
+        self._active_runtime_dir = ""
+        self._infer_started_at = 0.0
+        self._infer_tokens = 0
+        self._infer_text = ""
+        self._aborting = False
+        self._killing_for_abort = False
 
     # -- process management -------------------------------------------------
     def _worker_cmd(self):
-        if getattr(sys, "frozen", False):
-            return [sys.executable, "--worker"]
-        return [sys.executable, "-u", "-m", "picture2svg.core.worker"]
+        rt_dir = SETTINGS.get("runtime_dir", "")
+        py_exe = resolve_python_exe(rt_dir)
+        if py_exe:
+            return [py_exe, "-u", "-m", "picture2svg.core.worker"]
+        if not getattr(sys, "frozen", False):
+            return [sys.executable, "-u", "-m", "picture2svg.core.worker"]
+        return []
 
     def is_running(self) -> bool:
         return (self._proc is not None
@@ -57,17 +81,25 @@ class InferenceBridge(QObject):
     def ensure_started(self, idle_min: int = 15):
         self._idle_min = idle_min
         self._restart_idle_timer()
-        if self.is_running():
+        cur_rt = SETTINGS.get("runtime_dir", "")
+        if self.is_running() and self._active_runtime_dir == cur_rt:
             return
-        app_dir = os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__))))   # repo root (picture2svg/..)
+        if self.is_running():
+            self.quit_worker()
+
+        cmd = self._worker_cmd()
+        if not cmd:
+            self.loadError.emit("Runtime Environment not configured. Please install it in Settings -> Runtime Environment.")
+            return
+
+        root = _worker_pythonpath()
         env = QProcessEnvironment.systemEnvironment()
         py_path = env.value("PYTHONPATH", "")
-        root = app_dir
         if root not in py_path:
-            env.insert("PYTHONPATH", (py_path + os.pathsep + root) if py_path else root)
+            env.insert("PYTHONPATH", (root + os.pathsep + py_path) if py_path else root)
         env.insert("PYTHONIOENCODING", "utf-8")
         env.insert("HF_HUB_OFFLINE", "1")
+
         proc = QProcess(self)
         proc.setProcessEnvironment(env)
         proc.setProcessChannelMode(QProcess.SeparateChannels)
@@ -79,16 +111,15 @@ class InferenceBridge(QObject):
             try:
                 self.workerGone.emit(True)
             except RuntimeError:
-                pass  # app tearing down
+                pass
 
         proc.errorOccurred.connect(_on_proc_error)
-        cmd = self._worker_cmd()
         program = cmd[0]
         args = cmd[1:]
-        if not getattr(sys, "frozen", False):
-            proc.setWorkingDirectory(root)
+        proc.setWorkingDirectory(root)
         proc.start(program, args)
         self._proc = proc
+        self._active_runtime_dir = cur_rt
 
     def quit_worker(self):
         if self.is_running():
@@ -153,21 +184,25 @@ class InferenceBridge(QObject):
         elif event == "stage":
             self.inferStage.emit(str(msg.get("stage", "")))
         elif event == "delta":
-            self.inferDelta.emit(str(msg.get("text", "")),
-                                 int(msg.get("tokens", 0)),
+            self._infer_tokens = int(msg.get("tokens", 0) or 0)
+            self._infer_text = str(msg.get("text", ""))
+            self.inferDelta.emit(self._infer_text,
+                                 self._infer_tokens,
                                  float(msg.get("rate", 0.0)),
                                  float(msg.get("ram_mb", -1)))
         elif event == "done":
             self._busy = False
+            self._aborting = False
             self._touch()
             payload = {k: msg.get(k) for k in
                        ("text", "tokens", "elapsed", "aborted")}
             self.inferDone.emit(payload)
         elif event == "error":
             self._busy = False
+            self._aborting = False
             self._touch()
             self.inferError.emit(str(msg.get("error", "unknown")))
-        elif "ok" in msg:  # terminal response to load/ping/unload
+        elif "ok" in msg:
             if msg.get("ok") and ("device" in msg):
                 self._loaded = True
                 self._device_info = f"{msg.get('device')} · {msg.get('ram_mb', 0):.0f}MB"
@@ -182,14 +217,29 @@ class InferenceBridge(QObject):
 
     def _on_stderr(self):
         if self._proc:
-            # worker logs / model prints -> keep for debugging console only
             _ = bytes(self._proc.readAllStandardError())
 
     def _on_finished(self):
-        crashed = self._loaded  # if it died while loaded, that's a crash
+        killed_on_abort = self._killing_for_abort
+        was_busy = self._busy
+        crashed = self._loaded and not killed_on_abort
         self._loaded = False
         self._busy = False
         self._proc = None
+        self._killing_for_abort = False
+        if killed_on_abort and was_busy:
+            # Stopped during vision prefill: nothing was produced yet, so report
+            # an immediate, clean abort instead of an empty completion.
+            self._aborting = False
+            try:
+                self.inferDone.emit({
+                    "text": self._infer_text,
+                    "tokens": self._infer_tokens,
+                    "elapsed": max(0.0, time.time() - self._infer_started_at),
+                    "aborted": True,
+                })
+            except RuntimeError:
+                pass
         try:
             self.workerGone.emit(crashed)
         except RuntimeError:
@@ -220,6 +270,11 @@ class InferenceBridge(QObject):
         if not self.is_running():
             return
         self._busy = True
+        self._aborting = False
+        self._killing_for_abort = False
+        self._infer_started_at = time.time()
+        self._infer_tokens = 0
+        self._infer_text = ""
         self._touch()
         self._send({
             "cmd": "infer",
@@ -231,7 +286,25 @@ class InferenceBridge(QObject):
         })
 
     def abort(self):
+        """Stop the current generation.
+
+        During decoding the worker honours this within one token. During the
+        vision prefill phase (which can take ~60 s on CPU) no stopping check can
+        run, so if no token has been produced after a short grace period we
+        terminate the worker process; nothing has been generated yet, so this
+        loses no work and the next run reloads the model in ~2 s.
+        """
+        if not self.is_running():
+            return
+        self._aborting = True
         self._send({"cmd": "abort", "id": self._alloc_id()})
+        if self._infer_tokens == 0:
+            QTimer.singleShot(1500, self._force_stop_if_still_prefilling)
+
+    def _force_stop_if_still_prefilling(self):
+        if self._busy and self._aborting and self._infer_tokens == 0 and self.is_running():
+            self._killing_for_abort = True
+            self._proc.kill()
 
     def device_info(self) -> str:
         return self._device_info

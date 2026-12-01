@@ -14,13 +14,21 @@ import requests
 
 DEFAULT_BASE = "https://api.deepseek.com"
 
-SYSTEM_PROMPT = """\
+SYSTEM_PROMPT_ZH = """\
 你是资深平面设计师与图层管理助手。用户给你一张图片转成 SVG 后的图层结构描述，
 请为每个图层起简洁专业的中文图层名（像 Photoshop 图层命名习惯，6~14字），
 并给出合理的分组建议（可选）与内容标签。
 只输出 JSON，不要解释。JSON 格式：
 {"layers":[{"index":0,"name":"...","group":"...","tag":"..."}]}
 group 为空字符串表示不分组；同名 group 的图层归为一组。"""
+
+SYSTEM_PROMPT_EN = """\
+You are a senior vector designer and Photoshop/Figma layer organization assistant.
+Given the structural metadata of SVG layers converted from an image, assign concise,
+professional English layer names (Photoshop/Figma style, 2-5 words) and optional semantic groups.
+Output valid JSON only, no prose:
+{"layers":[{"index":0,"name":"...","group":"...","tag":"..."}]}
+Use an empty string for group if ungrouped."""
 
 
 def _extract_json(text: str) -> Optional[dict]:
@@ -114,14 +122,26 @@ class DeepSeekClient:
                 "extra": extra_context or "",
                 "layers": batch,
             }
-            user = ("图片文件名: {img}\n以下是该图片 SVG 拆分后的图层结构描述(JSON)：\n{desc}\n"
-                    "请为每个图层命名。index 必须原样返回。").format(
-                img=desc["image"],
-                desc=json.dumps(desc, ensure_ascii=False))
+            try:
+                from picture2svg.i18n import current_lang
+                lang = current_lang()
+            except Exception:
+                lang = "en"
+            sys_prompt = SYSTEM_PROMPT_ZH if lang == "zh" else SYSTEM_PROMPT_EN
+            if lang == "zh":
+                user = ("图片文件名: {img}\n以下是该图片 SVG 拆分后的图层结构描述(JSON)：\n{desc}\n"
+                        "请为每个图层命名。index 必须原样返回。").format(
+                    img=desc["image"],
+                    desc=json.dumps(desc, ensure_ascii=False))
+            else:
+                user = ("Image file: {img}\nBelow is the JSON structural summary of the SVG layers:\n{desc}\n"
+                        "Please name and group each layer. Preserve exact index values.").format(
+                    img=desc["image"],
+                    desc=json.dumps(desc, ensure_ascii=False))
             if progress:
-                progress(f"批次 {start // BATCH + 1}/{(len(layers_meta) + BATCH - 1) // BATCH}")
+                progress(f"Batch {start // BATCH + 1}/{(len(layers_meta) + BATCH - 1) // BATCH}")
             text = self._chat(
-                [{"role": "system", "content": SYSTEM_PROMPT},
+                [{"role": "system", "content": sys_prompt},
                  {"role": "user", "content": user}],
                 temperature=0.3)
             parsed = _extract_json(text) or {}

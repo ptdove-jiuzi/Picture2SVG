@@ -1,21 +1,46 @@
 # -*- coding: utf-8 -*-
-"""Picture2SVG main window: toolbar + compare view + layer panel + status."""
+"""Picture2SVG main window: modern dark studio header, segmented mode bar, compare canvas, PS layer panel."""
 import os
 import time
 
-from PySide6.QtCore import Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QPixmap
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                                QMainWindow, QMenu, QMessageBox,
-                                QProgressBar, QPushButton, QSizePolicy,
-                                QStatusBar, QToolBar, QVBoxLayout, QWidget)
+from PySide6.QtCore import QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QCursor, QKeySequence, QPixmap, QShortcut
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QStatusBar,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from picture2svg import __version__
 from picture2svg.core import model_manager
+from picture2svg.i18n import current_lang, on_lang_changed, set_lang, tr
 from picture2svg.settings import SETTINGS
 from picture2svg.svg.document import SVGDocument, extract_svg
-from picture2svg.svg.render import render_pixmap, rasterize
-from picture2svg.ui.compare_view import MODES, MODE_LABELS, CompareView
+from picture2svg.svg.render import render_pixmap
+from picture2svg.ui.compare_view import MODE_KEYS, MODES, CompareView
+from picture2svg.ui.icons import (
+    app_icon,
+    app_logo_pixmap,
+    icon_export,
+    icon_folder,
+    icon_globe,
+    icon_play,
+    icon_settings,
+    icon_sparkle,
+    icon_stop,
+)
 from picture2svg.ui.inference_bridge import InferenceBridge
 from picture2svg.ui.layer_panel import LayerPanel
 
@@ -48,7 +73,7 @@ class ExportThread(QThread):
             elif self.kind == "svg-selected":
                 subset = [l for l in self.doc.layers if l.export]
                 if not subset:
-                    self.failed.emit("没有勾选任何图层")
+                    self.failed.emit(tr("exp_no_checked"))
                     return
                 n = exporters.export_svg(self.path, self.doc, subset=subset,
                                          visible_only=False, crop=self.crop,
@@ -57,7 +82,7 @@ class ExportThread(QThread):
                 n = exporters.export_png(self.path, self.doc, self.canvas)
             elif self.kind == "psd":
                 def prog(name, i, total):
-                    self.progress.emit(f"PSD 图层 {i}/{total}: {name}")
+                    self.progress.emit(tr("exp_psd_layer", i=i, total=total, name=name))
                 n = exporters.export_psd(self.path, self.doc, self.canvas,
                                          only_selected=self.only_selected,
                                          progress=prog)
@@ -80,19 +105,20 @@ class AiNameThread(QThread):
         self.doc = doc
         self.image_name = image_name
         self.settings = settings
-        self._cancel = False
 
     def run(self):
         try:
-            from picture2svg.core.deepseek import (DeepSeekClient,
-                                                   layer_meta_from_document)
+            from picture2svg.core.deepseek import (
+                DeepSeekClient,
+                layer_meta_from_document,
+            )
             client = DeepSeekClient(
                 api_base=self.settings.get("api_base", ""),
                 api_key=self.settings.get("api_key", ""),
                 model=self.settings.get("api_model", "deepseek-chat"),
             )
             meta = layer_meta_from_document(self.doc)
-            self.progress.emit(f"正在分析 {len(meta)} 个图层…")
+            self.progress.emit(tr("status_ai_naming"))
             result = client.rename_layers(meta, image_name=self.image_name,
                                           progress=self.progress.emit)
             self.done.emit(result)
@@ -106,7 +132,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(f"Picture2SVG v{__version__}")
-        self.resize(1280, 800)
+        self.setWindowIcon(app_icon())
+        self.resize(1340, 820)
         self.setAcceptDrops(True)
 
         self.image_path = ""
@@ -126,6 +153,9 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._build_statusbar()
+        self.retranslate()
+        on_lang_changed(lambda _lang: self.retranslate())
+
         self._restore_geometry()
         self._maybe_wizard()
 
@@ -153,93 +183,230 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # toolbar
-        bar = QToolBar()
-        bar.setMovable(False)
-        bar.setStyleSheet(
-            "QToolBar{background:#232329; spacing:4px; padding:4px;}"
-            "QToolButton{color:#dcdce4; padding:5px 10px; border-radius:4px;}"
-            "QToolButton:hover{background:#33333c;}"
-            "QToolButton:disabled{color:#66666e;}")
-
-        self.act_open = QAction("打开图片", self)
-        self.act_open.setShortcut(QKeySequence("Ctrl+O"))
-        self.act_open.triggered.connect(self.open_image)
-        bar.addAction(self.act_open)
-
-        self.act_start = QAction("开始拆分 ▶", self)
-        self.act_start.setShortcut(QKeySequence("Ctrl+R"))
-        self.act_start.triggered.connect(self.start_split)
-        bar.addAction(self.act_start)
-
-        self.act_stop = QAction("停止 ■", self)
-        self.act_stop.setEnabled(False)
-        self.act_stop.triggered.connect(self.stop_split)
-        bar.addAction(self.act_stop)
-
-        bar.addSeparator()
-
-        self.act_ai = QAction("AI 图层命名 ✨", self)
-        self.act_ai.triggered.connect(self.ai_name_layers)
-        bar.addAction(self.act_ai)
-
-        self.act_export = QAction("导出 ▾", self)
-        self.act_export.triggered.connect(self._export_menu)
-        bar.addAction(self.act_export)
-
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        bar.addWidget(spacer)
-
-        self.act_settings = QAction("设置 ⚙", self)
-        self.act_settings.triggered.connect(self.open_settings)
-        bar.addAction(self.act_settings)
-        self.addToolBar(bar)
-
-        # center widgets first (the mode strip references the view)
+        # Create central widgets first so control strip signals can bind to them
         self.view = CompareView()
         self.view.imageDropped.connect(self.load_image)
         self.panel = LayerPanel()
-        self.panel.setFixedWidth(320)
+        self.panel.setFixedWidth(366)
         self._wire_panel()
 
-        # compare-mode strip
-        strip = QWidget()
-        strip.setStyleSheet("background:#1b1b21;")
-        sl = QHBoxLayout(strip)
-        sl.setContentsMargins(10, 4, 10, 4)
-        sl.setSpacing(8)
-        sl.addWidget(QLabel("模式"))
-        self.mode_combo = QComboBox()
-        for m in MODES:
-            self.mode_combo.addItem(MODE_LABELS[m], m)
-        self.mode_combo.currentIndexChanged.connect(
-            lambda _i: self.view.set_mode(self.mode_combo.currentData()))
-        sl.addWidget(self.mode_combo)
+        # ================= 1. TOP STUDIO HEADER BAR =================
+        header = QWidget()
+        header.setObjectName("StudioHeader")
+        header.setAttribute(Qt.WA_StyledBackground, True)
+        header.setStyleSheet(
+            "QWidget#StudioHeader { background:#111726; border-bottom:1px solid #1E293B; }"
+        )
+        hl = QHBoxLayout(header)
+        hl.setContentsMargins(14, 8, 14, 8)
+        hl.setSpacing(10)
 
-        sl.addWidget(QLabel("A 侧"))
+        # Brand Logo + App Name & Subtitle
+        logo_lbl = QLabel()
+        logo_lbl.setPixmap(app_logo_pixmap(34))
+        hl.addWidget(logo_lbl)
+
+        brand_col = QVBoxLayout()
+        brand_col.setContentsMargins(0, 0, 6, 0)
+        brand_col.setSpacing(0)
+        self.brand_title = QLabel("Picture2SVG")
+        self.brand_title.setStyleSheet("color:#F8FAFC; font-size:15px; font-weight:800;")
+        self.brand_sub = QLabel()
+        self.brand_sub.setStyleSheet("color:#64748B; font-size:10px; font-weight:600;")
+        brand_col.addWidget(self.brand_title)
+        brand_col.addWidget(self.brand_sub)
+        hl.addLayout(brand_col)
+
+        sep1 = QFrame()
+        sep1.setFrameShape(QFrame.VLine)
+        sep1.setStyleSheet("color:#1E293B;")
+        hl.addWidget(sep1)
+
+        # Action Buttons with crisp vector icons
+        btn_std_qss = (
+            "QPushButton { background:#1E293B; color:#E2E8F0; border:1px solid #334155; "
+            "border-radius:7px; padding:6px 13px; font-weight:600; font-size:12.5px; }"
+            "QPushButton:hover { background:#28354C; border-color:#475569; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
+        btn_primary_qss = (
+            "QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0284C7, stop:1 #2563EB); "
+            "color:#FFFFFF; border:1px solid #38BDF8; border-radius:7px; padding:6px 16px; "
+            "font-weight:700; font-size:12.5px; }"
+            "QPushButton:hover { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0369A1, stop:1 #1D4ED8); }"
+            "QPushButton:disabled { background:#152036; color:#475569; border-color:#1E293B; }"
+        )
+        btn_stop_qss = (
+            "QPushButton { background:#3B1822; color:#FDA4AF; border:1px solid #881337; "
+            "border-radius:7px; padding:6px 13px; font-weight:700; font-size:12.5px; }"
+            "QPushButton:hover { background:#4C1D2B; border-color:#E11D48; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
+        btn_ai_qss = (
+            "QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #4C1D95, stop:1 #312E81); "
+            "color:#F3E8FF; border:1px solid #8B5CF6; border-radius:7px; padding:6px 14px; "
+            "font-weight:700; font-size:12.5px; }"
+            "QPushButton:hover { background:#5B21B6; border-color:#A78BFA; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
+
+        self.btn_open = QPushButton()
+        self.btn_open.setIcon(icon_folder("#38BDF8"))
+        self.btn_open.setIconSize(QSize(17, 17))
+        self.btn_open.setStyleSheet(btn_std_qss)
+        self.btn_open.clicked.connect(self.open_image)
+        hl.addWidget(self.btn_open)
+
+        self.btn_start = QPushButton()
+        self.btn_start.setIcon(icon_play("#FFFFFF"))
+        self.btn_start.setIconSize(QSize(16, 16))
+        self.btn_start.setStyleSheet(btn_primary_qss)
+        self.btn_start.clicked.connect(self.start_split)
+        hl.addWidget(self.btn_start)
+
+        self.btn_stop = QPushButton()
+        self.btn_stop.setIcon(icon_stop("#FDA4AF"))
+        self.btn_stop.setIconSize(QSize(16, 16))
+        self.btn_stop.setStyleSheet(btn_stop_qss)
+        self.btn_stop.setEnabled(False)
+        self.btn_stop.clicked.connect(self.stop_split)
+        hl.addWidget(self.btn_stop)
+
+        sep2 = QFrame()
+        sep2.setFrameShape(QFrame.VLine)
+        sep2.setStyleSheet("color:#1E293B;")
+        hl.addWidget(sep2)
+
+        self.btn_ai = QPushButton()
+        self.btn_ai.setIcon(icon_sparkle("#FDE047"))
+        self.btn_ai.setIconSize(QSize(16, 16))
+        self.btn_ai.setStyleSheet(btn_ai_qss)
+        self.btn_ai.clicked.connect(self.ai_name_layers)
+        hl.addWidget(self.btn_ai)
+
+        self.btn_export = QPushButton()
+        self.btn_export.setIcon(icon_export("#38BDF8"))
+        self.btn_export.setIconSize(QSize(17, 17))
+        self.btn_export.setStyleSheet(btn_std_qss)
+        self.btn_export.clicked.connect(self._export_menu)
+        hl.addWidget(self.btn_export)
+
+        hl.addStretch(1)
+
+        # Quick Bilingual Toggle Pill (EN / 中文)
+        self.btn_lang = QPushButton()
+        self.btn_lang.setIcon(icon_globe("#38BDF8"))
+        self.btn_lang.setIconSize(QSize(16, 16))
+        self.btn_lang.setStyleSheet(
+            "QPushButton { background:#172033; color:#93C5FD; border:1px solid #263554; "
+            "border-radius:7px; padding:5px 11px; font-weight:700; font-size:12px; }"
+            "QPushButton:hover { background:#1E293B; border-color:#38BDF8; color:#FFFFFF; }"
+        )
+        self.btn_lang.clicked.connect(self._toggle_language)
+        hl.addWidget(self.btn_lang)
+
+        self.btn_settings = QPushButton()
+        self.btn_settings.setIcon(icon_settings("#CBD5E1"))
+        self.btn_settings.setIconSize(QSize(16, 16))
+        self.btn_settings.setStyleSheet(btn_std_qss)
+        self.btn_settings.clicked.connect(self.open_settings)
+        hl.addWidget(self.btn_settings)
+
+        root.addWidget(header)
+
+        # Keyboard shortcuts
+        QShortcut(QKeySequence("Ctrl+O"), self, activated=self.open_image)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self.start_split)
+
+        # ================= 2. COMPARE CONTROL STRIP =================
+        strip = QWidget()
+        strip.setObjectName("CompareStrip")
+        strip.setAttribute(Qt.WA_StyledBackground, True)
+        strip.setStyleSheet(
+            "QWidget#CompareStrip { background:#0D1320; border-bottom:1px solid #1E293B; }"
+        )
+        sl = QHBoxLayout(strip)
+        sl.setContentsMargins(14, 6, 14, 6)
+        sl.setSpacing(8)
+
+        self.lbl_mode = QLabel()
+        self.lbl_mode.setStyleSheet("color:#64748B; font-size:10.5px; font-weight:800; letter-spacing:0.8px;")
+        sl.addWidget(self.lbl_mode)
+
+        # Segmented Pill Buttons for the 5 Compare Modes
+        seg_wrap = QWidget()
+        seg_wrap.setObjectName("SegWrap")
+        seg_wrap.setAttribute(Qt.WA_StyledBackground, True)
+        seg_wrap.setStyleSheet(
+            "QWidget#SegWrap { background:#151D2E; border:1px solid #23304A; border-radius:7px; }"
+        )
+        seg_lay = QHBoxLayout(seg_wrap)
+        seg_lay.setContentsMargins(3, 2, 3, 2)
+        seg_lay.setSpacing(2)
+
+        self.mode_group = QButtonGroup(self)
+        self.mode_group.setExclusive(True)
+        self.mode_buttons = {}
+        seg_btn_qss = (
+            "QToolButton { background:transparent; color:#94A3B8; border:none; "
+            "border-radius:5px; padding:4px 11px; font-size:11.5px; font-weight:600; }"
+            "QToolButton:hover { color:#E2E8F0; background:#1E293B; }"
+            "QToolButton:checked { background:#2563EB; color:#FFFFFF; font-weight:700; }"
+        )
+        for m in MODES:
+            b = QToolButton()
+            b.setCheckable(True)
+            b.setStyleSheet(seg_btn_qss)
+            if m == "split":
+                b.setChecked(True)
+            b.clicked.connect(lambda _checked=False, mode=m: self._select_mode(mode))
+            self.mode_group.addButton(b)
+            seg_lay.addWidget(b)
+            self.mode_buttons[m] = b
+        sl.addWidget(seg_wrap)
+
+        sl.addSpacing(10)
+
+        self.lbl_side_a = QLabel()
+        self.lbl_side_a.setStyleSheet("color:#38BDF8; font-size:10.5px; font-weight:800;")
+        sl.addWidget(self.lbl_side_a)
         self.side_a_combo = QComboBox()
-        self.side_a_combo.addItem("原图", "orig")
-        self.side_a_combo.addItem("SVG 合成", "svg")
+        self.side_a_combo.addItem("", "orig")
+        self.side_a_combo.addItem("", "svg")
         self.side_a_combo.currentIndexChanged.connect(
             lambda _i: self.view.set_side_a(self.side_a_combo.currentData()))
         sl.addWidget(self.side_a_combo)
 
-        sl.addWidget(QLabel("B 侧"))
+        self.lbl_side_b = QLabel()
+        self.lbl_side_b.setStyleSheet("color:#A855F7; font-size:10.5px; font-weight:800;")
+        sl.addWidget(self.lbl_side_b)
         self.side_b_combo = QComboBox()
-        self.side_b_combo.addItem("SVG 合成", "svg")
-        self.side_b_combo.addItem("原图", "orig")
+        self.side_b_combo.addItem("", "svg")
+        self.side_b_combo.addItem("", "orig")
         self.side_b_combo.currentIndexChanged.connect(
             lambda _i: self.view.set_side_b(self.side_b_combo.currentData()))
         sl.addWidget(self.side_b_combo)
 
-        self.fit_btn = QPushButton("适应窗口 (F)")
+        sl.addStretch(1)
+
+        zoom_qss = (
+            "QPushButton { background:#172033; color:#CBD5E1; border:1px solid #263554; "
+            "border-radius:6px; padding:4px 10px; font-size:11.5px; font-weight:600; }"
+            "QPushButton:hover { background:#2563EB; color:#FFFFFF; border-color:#38BDF8; }"
+        )
+        self.btn_100 = QPushButton()
+        self.btn_100.setStyleSheet(zoom_qss)
+        self.btn_100.clicked.connect(self.view.zoom_100)
+        sl.addWidget(self.btn_100)
+
+        self.fit_btn = QPushButton()
+        self.fit_btn.setStyleSheet(zoom_qss)
         self.fit_btn.clicked.connect(self.view.fit)
         sl.addWidget(self.fit_btn)
-        sl.addStretch(1)
+
         root.addWidget(strip)
 
-        # center: compare view + layer panel
+        # ================= 3. CENTER WORKSPACE =================
         body = QWidget()
         bl = QHBoxLayout(body)
         bl.setContentsMargins(0, 0, 0, 0)
@@ -251,18 +418,99 @@ class MainWindow(QMainWindow):
 
     def _build_statusbar(self):
         sb = QStatusBar()
-        self.status_label = QLabel("就绪")
+        sb.setObjectName("StudioStatusBar")
+        sb.setStyleSheet(
+            "QStatusBar { background:#0B0F19; color:#94A3B8; border-top:1px solid #1E293B; min-height:26px; }"
+            "QStatusBar::item { border:none; }"
+        )
+        self.status_dot = QLabel("●")
+        self.status_dot.setStyleSheet("color:#38BDF8; font-size:11px; padding-left:10px;")
+        sb.addWidget(self.status_dot)
+
+        self.status_label = QLabel()
+        self.status_label.setStyleSheet("color:#CBD5E1; font-size:12px; padding-left:4px;")
         sb.addWidget(self.status_label, 1)
+
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setVisible(False)
-        self.progress.setFixedWidth(140)
+        self.progress.setFixedWidth(150)
+        self.progress.setFixedHeight(10)
         sb.addPermanentWidget(self.progress)
+
         self.ram_label = QLabel("")
+        self.ram_label.setStyleSheet(
+            "color:#93C5FD; background:#151F34; border:1px solid #233252; "
+            "border-radius:5px; padding:1px 8px; font-size:11px; font-weight:600; margin-right:4px;"
+        )
+        self.ram_label.setVisible(False)
         sb.addPermanentWidget(self.ram_label)
-        self.device_label = QLabel("")
+
+        from picture2svg.core.hw_probe import gpu_info
+        gi = gpu_info()
+        if gi["cuda_available"]:
+            vram_txt = f" ({gi['vram_gb']:.0f}GB)" if gi["vram_gb"] > 0 else ""
+            dev_badge = f"CUDA · {gi['name']}{vram_txt}"
+        else:
+            dev_badge = f"CPU · {gi['name']}" if gi.get("name") else "CPU Mode"
+        self.device_label = QLabel(dev_badge)
+        self.device_label.setStyleSheet(
+            "color:#34D399; background:#102624; border:1px solid #14532D; "
+            "border-radius:5px; padding:1px 9px; font-size:11px; font-weight:700; margin-right:10px;"
+        )
         sb.addPermanentWidget(self.device_label)
         self.setStatusBar(sb)
+
+    def _select_mode(self, mode: str):
+        if mode in self.mode_buttons:
+            self.mode_buttons[mode].setChecked(True)
+        self.view.set_mode(mode)
+
+    def _toggle_language(self):
+        new_lang = "zh" if current_lang() == "en" else "en"
+        set_lang(new_lang)
+
+    def retranslate(self):
+        self.brand_sub.setText(tr("app_subtitle"))
+        self.btn_open.setText(tr("open_image"))
+        self.btn_open.setToolTip(tr("open_image_tip"))
+        self.btn_start.setText(tr("start_split"))
+        self.btn_start.setToolTip(tr("start_split_tip"))
+        self.btn_stop.setText(tr("stop_split"))
+        self.btn_stop.setToolTip(tr("stop_split_tip"))
+        self.btn_ai.setText(tr("ai_naming"))
+        self.btn_ai.setToolTip(tr("ai_naming_tip"))
+        self.btn_export.setText(tr("export"))
+        self.btn_export.setToolTip(tr("export_tip"))
+        self.btn_settings.setText(tr("settings"))
+        self.btn_settings.setToolTip(tr("settings_tip"))
+        self.btn_lang.setText("EN / 中文" if current_lang() == "en" else "中文 / EN")
+        self.btn_lang.setToolTip("Switch Interface Language (English / 简体中文)")
+
+        self.lbl_mode.setText(tr("compare_mode"))
+        for m, btn in self.mode_buttons.items():
+            btn.setText(tr(MODE_KEYS[m]))
+
+        self.lbl_side_a.setText(tr("side_a"))
+        self.side_a_combo.setItemText(0, tr("src_orig"))
+        self.side_a_combo.setItemText(1, tr("src_svg"))
+
+        self.lbl_side_b.setText(tr("side_b"))
+        self.side_b_combo.setItemText(0, tr("src_svg"))
+        self.side_b_combo.setItemText(1, tr("src_orig"))
+
+        self.btn_100.setText(tr("zoom_100"))
+        self.fit_btn.setText(tr("fit_view"))
+
+        if not self.image_path:
+            self.status_label.setText(tr("status_ready"))
+        elif self.doc is None and not self.bridge.is_busy():
+            self.status_label.setText(
+                tr("status_loaded_img",
+                   name=os.path.basename(self.image_path),
+                   w=self.image_w, h=self.image_h)
+            )
+        self._update_start_state()
 
     # ---------------------------------------------------------------- wiring
     def _wire_bridge(self):
@@ -285,9 +533,8 @@ class MainWindow(QMainWindow):
 
     def _layer_ctx(self, layer, pos):
         ret = QMessageBox.question(
-            self, "删除图层",
-            f"确定要删除图层「{layer.name}」吗？\n"
-            "（删除只影响导出结果，原图不受影响）",
+            self, tr("msg_del_title"),
+            tr("msg_del_confirm", name=layer.name),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
             return
@@ -299,40 +546,40 @@ class MainWindow(QMainWindow):
             self.panel.set_document(self.doc)
             self.refresh_composite()
         except Exception as e:
-            QMessageBox.warning(self, "删除失败", str(e))
+            QMessageBox.warning(self, tr("msg_del_fail"), str(e))
 
-    # ---------------------------------------------------------------- model
+    # ---------------------------------------------------------------- model & env
     def _maybe_wizard(self):
-        ok, _ = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
-        if not ok:
+        from picture2svg.core.env_manager import resolve_python_exe
+        ok_model, _ = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
+        ok_env = resolve_python_exe(SETTINGS.get("runtime_dir", "")) is not None
+        if not ok_model or not ok_env:
             QTimer.singleShot(200, self._show_wizard)
 
     def _show_wizard(self):
         from picture2svg.ui.model_wizard import ModelWizard
         w = ModelWizard(SETTINGS, self)
         if w.exec():
-            if w.result_action and w.result_action[0] == "download":
-                from picture2svg.ui.settings_dialog import (ModelWidget,
-                                                            SettingsDialog)
-                QMessageBox.information(
-                    self, "开始下载",
-                    "将在「设置 → 模型」页开始下载（约 6.67 GB，支持断点续传）。\n"
-                    "下载完成后即可开始拆分。")
-                self.open_settings()
+            if w.result_action:
+                act = w.result_action[0]
+                if act == "env":
+                    self.open_settings(initial_tab=1)
+                elif act == "download":
+                    self.open_settings(initial_tab=2)
         self._update_start_state()
 
     # ---------------------------------------------------------------- image
     def open_image(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "打开图片", "",
-            "图片 (*.png *.jpg *.jpeg *.bmp *.webp *.gif *.tif *.tiff *.ppm);;所有文件 (*.*)")
+            self, tr("open_image"), "",
+            "Images (*.png *.jpg *.jpeg *.bmp *.webp *.gif *.tif *.tiff *.ppm);;All Files (*.*)")
         if path:
             self.load_image(path)
 
     def load_image(self, path: str):
         pm = QPixmap(path)
         if pm.isNull():
-            QMessageBox.warning(self, "无法打开", f"不是有效的图片文件:\n{path}")
+            QMessageBox.warning(self, tr("msg_bad_img_title"), tr("msg_bad_img", path=path))
             return
         self.image_path = path
         self.image_pixmap = pm
@@ -343,9 +590,10 @@ class MainWindow(QMainWindow):
         self.live_text = ""
         self.panel.set_document(None)
         self.view.set_composite(None)
-        self.setWindowTitle(f"{os.path.basename(path)} — Picture2SVG")
-        self.status_label.setText(f"已载入 {os.path.basename(path)} "
-                                  f"({self.image_w}×{self.image_h}) · 点「开始拆分」")
+        self.setWindowTitle(f"{os.path.basename(path)} — Picture2SVG v{__version__}")
+        self.status_label.setText(
+            tr("status_loaded_img",
+               name=os.path.basename(path), w=self.image_w, h=self.image_h))
         self._update_start_state()
 
     def dragEnterEvent(self, e):
@@ -360,16 +608,22 @@ class MainWindow(QMainWindow):
 
     def _update_start_state(self):
         has_image = self.image_pixmap is not None
-        ok, _ = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
-        self.act_start.setEnabled(has_image)
-        self.act_export.setEnabled(self.doc is not None)
-        self.act_ai.setEnabled(self.doc is not None)
+        busy = self.bridge.is_busy()
+        self.btn_start.setEnabled(has_image and not busy)
+        self.btn_stop.setEnabled(busy)
+        self.btn_export.setEnabled(self.doc is not None)
+        self.btn_ai.setEnabled(self.doc is not None)
 
     # ---------------------------------------------------------------- split
     def _resolution(self) -> int:
         r = str(SETTINGS.get("resolution", "auto"))
         if r == "auto":
-            return 2048 if self.bridge.device_info().startswith("cuda") else 1024
+            from picture2svg.core.hw_probe import gpu_info
+            use_cuda = (
+                self.bridge.device_info().startswith("cuda")
+                or (SETTINGS.get("device", "auto") != "cpu" and gpu_info()["cuda_available"])
+            )
+            return 2048 if use_cuda else 1024
         try:
             return int(r)
         except ValueError:
@@ -377,27 +631,33 @@ class MainWindow(QMainWindow):
 
     def start_split(self):
         if self.image_pixmap is None:
-            QMessageBox.information(self, "提示", "请先打开一张图片")
+            QMessageBox.information(self, tr("msg_info"), tr("msg_open_first"))
             return
-        ok, missing = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
+        from picture2svg.core.env_manager import resolve_python_exe
+        if resolve_python_exe(SETTINGS.get("runtime_dir", "")) is None:
+            self.open_settings(initial_tab=1)
+            if resolve_python_exe(SETTINGS.get("runtime_dir", "")) is None:
+                return
+        ok, _ = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
         if not ok:
             self._show_wizard()
             ok, _ = model_manager.validate_model_dir(SETTINGS.get("model_dir", ""))
             if not ok:
                 return
-        self.act_start.setEnabled(False)
-        self.act_stop.setEnabled(True)
+        self.btn_start.setEnabled(False)
+        self.btn_stop.setEnabled(True)
         self.progress.setVisible(True)
+        self.status_dot.setStyleSheet("color:#FBBF24; font-size:11px; padding-left:10px;")
         self.view.set_processing(True)
         self.doc = None
         self.live_text = ""
-        self.status_label.setText("准备推理…")
+        self.status_label.setText(tr("status_prep"))
 
         if self.bridge.is_running() and self.bridge.is_loaded():
             self._do_infer()
         else:
             self._pending_infer_after_load = True
-            self.status_label.setText("加载模型中…（首次约 10~60 秒）")
+            self.status_label.setText(tr("status_loading_model"))
             self.bridge.ensure_started(SETTINGS.get("idle_unload_min", 15))
             self.bridge.load(
                 SETTINGS.get("model_dir", ""),
@@ -408,7 +668,7 @@ class MainWindow(QMainWindow):
             )
 
     def _do_infer(self):
-        self.status_label.setText("视觉编码与预填充中…")
+        self.status_label.setText(tr("status_vision"))
         self.bridge.infer(
             self.image_path,
             resolution=self._resolution(),
@@ -418,45 +678,50 @@ class MainWindow(QMainWindow):
 
     def stop_split(self):
         self.bridge.abort()
-        self.status_label.setText("正在停止…（保留已生成的部分）")
+        self.status_label.setText(tr("status_stopping"))
 
     # ------------------------------------------------------------- bridge cb
     def _on_load_stage(self, stage, detail):
         if stage == "weights":
-            self.status_label.setText(f"加载模型权重… {detail}")
+            self.status_label.setText(tr("status_loading_weights", detail=detail))
         elif stage == "ready":
             self.device_label.setText(detail)
 
     def _on_load_done(self, info):
         self.device_label.setText(
-            f"{info.get('device')} · {info.get('ram_mb', 0):.0f}MB 常驻")
+            tr("device_resident",
+               device=str(info.get("device", "cpu")).upper(),
+               ram=float(info.get("ram_mb", 0))))
         if self._pending_infer_after_load:
             self._pending_infer_after_load = False
             self._do_infer()
         else:
-            self.act_start.setEnabled(self.image_pixmap is not None)
+            self._update_start_state()
 
     def _on_load_error(self, err):
         self.progress.setVisible(False)
-        self.act_start.setEnabled(self.image_pixmap is not None)
-        self.act_stop.setEnabled(False)
+        self.status_dot.setStyleSheet("color:#F87171; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
         self._pending_infer_after_load = False
-        QMessageBox.critical(self, "模型加载失败", err)
+        self._update_start_state()
+        QMessageBox.critical(self, tr("msg_load_err_title"), err)
 
     def _on_infer_stage(self, stage):
         if stage == "vision_prefill":
-            self.status_label.setText("视觉编码与预填充中…（模型正在「看」图）")
+            self.status_label.setText(tr("status_vision"))
 
     def _on_delta(self, text, tokens, rate, ram_mb):
         self.live_text = text
-        self.ram_label.setText(f"{ram_mb:.0f}MB" if ram_mb > 0 else "")
+        if ram_mb > 0:
+            self.ram_label.setText(f"RAM {ram_mb:.0f} MB")
+            self.ram_label.setVisible(True)
         if rate > 0:
-            left = int(SETTINGS.get("max_new_tokens", 30000)) - tokens
+            left = max(0, int(SETTINGS.get("max_new_tokens", 30000)) - tokens)
             eta = left / rate if rate else 0
             self.status_label.setText(
-                f"逐笔重绘中 · {tokens} tokens · {rate:.1f} tok/s · "
-                f"预计还需 {int(eta // 60)}分{int(eta % 60)}秒（可随时停止保留半成品）")
+                tr("status_streaming",
+                   tokens=tokens, rate=rate,
+                   min=int(eta // 60), sec=int(eta % 60)))
         now = time.time()
         if now - self._last_live_render >= 0.8:
             self._last_live_render = now
@@ -496,13 +761,12 @@ class MainWindow(QMainWindow):
     def _refresh_live_layers(self):
         if self.live_doc is not None:
             self.panel.set_document(self.live_doc)
-            self.act_export.setEnabled(True)
+            self.btn_export.setEnabled(True)
 
     def _on_infer_done(self, info):
         self.progress.setVisible(False)
+        self.status_dot.setStyleSheet("color:#34D399; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
-        self.act_stop.setEnabled(False)
-        self.act_start.setEnabled(self.image_pixmap is not None)
         text = info.get("text", "")
         aborted = bool(info.get("aborted"))
         svg, complete = extract_svg(text)
@@ -510,24 +774,21 @@ class MainWindow(QMainWindow):
             try:
                 self.doc = SVGDocument(svg, complete, text)
             except Exception as e:
-                QMessageBox.warning(self, "SVG 解析失败", str(e))
+                QMessageBox.warning(self, tr("msg_no_svg_title"), str(e))
                 self.doc = None
         if self.doc:
-            self.panel.set_document(self.doc)
             self._refresh_live_layers_done()
             self.refresh_composite()
             n = len(self.doc.layers)
+            key = "status_done_aborted" if aborted else "status_done"
             self.status_label.setText(
-                f"拆分完成 · {n} 个图层 · {info.get('tokens', 0)} tokens · "
-                f"用时 {info.get('elapsed', 0):.0f}s"
-                + ("（已保留停止前的部分）" if aborted else ""))
+                tr(key, n=n, tokens=info.get("tokens", 0), elapsed=info.get("elapsed", 0)))
         else:
-            self.status_label.setText("没有生成有效 SVG" +
-                                      ("（已停止）" if aborted else ""))
-            QMessageBox.warning(
-                self, "未得到 SVG",
-                "模型输出中没有可解析的 SVG。可尝试：\n"
-                "· 换一张更清晰的图片\n· 提高最大 token 数\n· 调整温度（风景照 0.5~0.8）")
+            if aborted:
+                self.status_label.setText(tr("status_aborted_empty"))
+            else:
+                self.status_label.setText(tr("status_no_svg"))
+                QMessageBox.warning(self, tr("msg_no_svg_title"), tr("msg_no_svg_body"))
         self._update_start_state()
 
     def _refresh_live_layers_done(self):
@@ -536,17 +797,16 @@ class MainWindow(QMainWindow):
 
     def _on_infer_error(self, err):
         self.progress.setVisible(False)
+        self.status_dot.setStyleSheet("color:#F87171; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
-        self.act_stop.setEnabled(False)
-        self.act_start.setEnabled(self.image_pixmap is not None)
-        QMessageBox.critical(self, "推理失败", err)
+        self._update_start_state()
+        QMessageBox.critical(self, tr("msg_infer_err_title"), err)
 
     def _on_worker_gone(self, crashed):
         self.progress.setVisible(False)
+        self._update_start_state()
         if crashed and self.bridge.is_busy():
-            QMessageBox.warning(self, "推理进程退出",
-                                "推理子进程已退出（可能因内存不足被系统终止）。\n"
-                                "建议：关闭其他大型程序后重试，或在设置中调低推理分辨率。")
+            QMessageBox.warning(self, tr("msg_worker_exit_title"), tr("msg_worker_exit_body"))
 
     # ------------------------------------------------------------ composite
     def refresh_composite(self):
@@ -568,17 +828,15 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------- AI naming
     def ai_name_layers(self):
         if self.doc is None or not self.doc.layers:
-            QMessageBox.information(self, "提示", "请先完成一次拆分")
+            QMessageBox.information(self, tr("msg_info"), tr("msg_need_split_first"))
             return
         if not SETTINGS.get("api_key", ""):
             QMessageBox.information(
-                self, "需要 API Key",
-                "请在「设置 → DeepSeek API」中填入 API Key（默认 DeepSeek 官方）。\n"
-                "填入后即可使用 AI 图层命名与编排。")
+                self, tr("msg_need_apikey_title"), tr("msg_need_apikey_body"))
             self.open_settings()
             return
-        self.act_ai.setEnabled(False)
-        self.status_label.setText("AI 正在为图层命名…")
+        self.btn_ai.setEnabled(False)
+        self.status_label.setText(tr("status_ai_naming"))
         self._ai_thread = AiNameThread(self.doc,
                                        os.path.basename(self.image_path),
                                        SETTINGS, self)
@@ -608,65 +866,63 @@ class MainWindow(QMainWindow):
         self.refresh_composite()
         gtxt = ""
         if groups:
-            gtxt = "；分组：" + "、".join(
+            gtxt = " · " + ", ".join(
                 f"{g}({len(ms)})" for g, ms in list(groups.items())[:6])
-        self.status_label.setText(f"AI 命名完成 · 更新 {applied} 个图层{gtxt}")
-        self.act_ai.setEnabled(True)
+        self.status_label.setText(tr("status_ai_done", n=applied, groups=gtxt))
+        self.btn_ai.setEnabled(True)
 
     def _ai_failed(self, err):
-        self.act_ai.setEnabled(True)
-        self.status_label.setText("AI 命名失败")
-        QMessageBox.warning(self, "AI 命名失败", str(err))
+        self.btn_ai.setEnabled(True)
+        self.status_label.setText(tr("status_ai_fail"))
+        QMessageBox.warning(self, tr("status_ai_fail"), str(err))
 
     # ---------------------------------------------------------------- export
     def _export_menu(self):
         if self.doc is None:
-            QMessageBox.information(self, "提示", "请先完成一次拆分")
+            QMessageBox.information(self, tr("msg_info"), tr("msg_need_split_first"))
             return
         menu = QMenu(self)
         stem = os.path.splitext(self.image_path or "output")[0]
 
-        a1 = menu.addAction("导出 SVG（全部图层，按当前显隐）")
+        a1 = menu.addAction(tr("exp_svg_vis"))
         a1.triggered.connect(lambda: self._export("svg", stem + ".svg"))
-        a2 = menu.addAction("导出 SVG（仅勾选导出的图层）")
-        a2.triggered.connect(lambda: self._export("svg-selected", stem + "-选中.svg"))
-        a3 = menu.addAction("导出 SVG（全部图层，无视显隐）")
-        a3.triggered.connect(lambda: self._export("svg-all", stem + "-全部.svg"))
-        a4 = menu.addAction("导出分层 PSD…")
+        a2 = menu.addAction(tr("exp_svg_sel"))
+        a2.triggered.connect(lambda: self._export("svg-selected", stem + "-selected.svg"))
+        a3 = menu.addAction(tr("exp_svg_all"))
+        a3.triggered.connect(lambda: self._export("svg-all", stem + "-all.svg"))
+        menu.addSeparator()
+        a4 = menu.addAction(tr("exp_psd_all"))
         a4.triggered.connect(lambda: self._export("psd", stem + ".psd"))
-        a5 = menu.addAction("导出分层 PSD（仅勾选图层）…")
-        a5.triggered.connect(lambda: self._export("psd-selected", stem + "-选中.psd"))
-        a6 = menu.addAction("导出 PNG（当前合成）")
+        a5 = menu.addAction(tr("exp_psd_sel"))
+        a5.triggered.connect(lambda: self._export("psd-selected", stem + "-selected.psd"))
+        menu.addSeparator()
+        a6 = menu.addAction(tr("exp_png"))
         a6.triggered.connect(lambda: self._export("png", stem + ".png"))
-        from PySide6.QtGui import QCursor
         menu.exec(QCursor.pos())
 
     def _export(self, kind, default_path):
         from picture2svg.export.exporters import unique_path
         if kind in ("psd", "psd-selected"):
             path, _ = QFileDialog.getSaveFileName(
-                self, "导出分层 PSD", unique_path(default_path), "Photoshop PSD (*.psd)")
+                self, tr("dlg_exp_psd"), unique_path(default_path), "Photoshop PSD (*.psd)")
         elif kind == "png":
             path, _ = QFileDialog.getSaveFileName(
-                self, "导出 PNG", unique_path(default_path), "PNG (*.png)")
+                self, tr("dlg_exp_png"), unique_path(default_path), "PNG (*.png)")
         else:
             path, _ = QFileDialog.getSaveFileName(
-                self, "导出 SVG", unique_path(default_path), "SVG (*.svg)")
+                self, tr("dlg_exp_svg"), unique_path(default_path), "SVG (*.svg)")
         if not path:
             return
         only_selected = kind in ("svg-selected", "psd-selected")
         crop = self._content_crop(self.doc) if SETTINGS.get("crop_to_content", True) else None
         canvas = None
         if kind in ("png", "psd", "psd-selected") and self.image_w:
-            # render at original image resolution (capped)
             W = min(self.image_w, 4096)
             H = int(W * self.image_h / max(self.image_w, 1))
             canvas = (W, H)
-        self.status_label.setText(f"导出中… {os.path.basename(path)}")
-        kind_map = {"svg-all": ("svg", False), "svg": ("svg", False),
-                    "svg-selected": ("svg-selected", True)}
+        self.status_label.setText(tr("exp_progress", name=os.path.basename(path)))
         thread_kind = kind if kind in ("svg-selected",) else \
-            ("svg" if kind in ("svg", "svg-all") else kind)
+            ("svg" if kind in ("svg", "svg-all") else ("psd" if kind == "psd-selected" else kind))
         t = ExportThread(thread_kind, path, self.doc, canvas, only_selected,
                          self.image_w, self.image_h, crop, self)
         self._export_threads.append(t)
@@ -676,18 +932,19 @@ class MainWindow(QMainWindow):
         t.start()
 
     def _export_done(self, path, size):
-        self.status_label.setText(f"导出完成 · {os.path.basename(path)} "
-                                  f"({size/1024:.0f} KB)")
-        QMessageBox.information(self, "导出完成",
-                                 f"已保存：\n{path}\n\n大小 {size/1024:.0f} KB")
+        self.status_label.setText(
+            tr("exp_done_status", name=os.path.basename(path), kb=size / 1024))
+        QMessageBox.information(
+            self, tr("exp_done_title"),
+            tr("exp_done_msg", path=path, kb=size / 1024))
 
     def _export_failed(self, err):
-        self.status_label.setText("导出失败")
-        QMessageBox.warning(self, "导出失败", str(err))
+        self.status_label.setText(tr("exp_fail_title"))
+        QMessageBox.warning(self, tr("exp_fail_title"), str(err))
 
     # --------------------------------------------------------------- settings
-    def open_settings(self):
+    def open_settings(self, initial_tab: int = 0):
         from picture2svg.ui.settings_dialog import SettingsDialog
-        dlg = SettingsDialog(SETTINGS, self)
+        dlg = SettingsDialog(SETTINGS, self, initial_tab=initial_tab)
         if dlg.exec():
             self._update_start_state()

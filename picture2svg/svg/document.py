@@ -89,13 +89,14 @@ def _norm_color(v: str) -> str:
 def summarize(elem: ET.Element) -> dict:
     meta = {"tag": _local(elem.tag), "colors": [], "text": "",
              "children": 0, "nodes": 0, "strokes": 0}
-    for attr in ("fill", "stroke"):
-        c = _norm_color(elem.get(attr, ""))
-        if c and c not in meta["colors"]:
-            meta["colors"].append(c)
-    if _local(elem.tag) == "text":
-        meta["text"] = (elem.text or "").strip()[:60]
     nodes = list(elem.iter())
+    for n in nodes:
+        for attr in ("fill", "stroke"):
+            c = _norm_color(n.get(attr, ""))
+            if c and c not in ("none", "transparent") and c not in meta["colors"]:
+                meta["colors"].append(c)
+        if not meta["text"] and _local(n.tag) == "text" and (n.text or "").strip():
+            meta["text"] = (n.text or "").strip()[:60]
     meta["nodes"] = len(nodes)
     meta["strokes"] = sum(1 for n in nodes if _local(n.tag) == "path")
     if _local(elem.tag) == "g":
@@ -103,28 +104,56 @@ def summarize(elem: ET.Element) -> dict:
     return meta
 
 
-def default_name(layer_index: int, meta: dict, elem_id: str = "") -> str:
+def default_name(layer_index: int, meta: dict, elem_id: str = "", lang: Optional[str] = None) -> str:
+    if lang is None:
+        try:
+            from picture2svg.i18n import current_lang
+            lang = current_lang()
+        except Exception:
+            lang = "en"
     tag = meta["tag"]
-    cn = {"background": "背景", "rectangle": "矩形", "ellipse": "椭圆",
-          "circle": "圆", "triangle": "三角", "text": "文字",
-          "line": "线条", "star": "星形", "arrow": "箭头",
-          "downward-triangle": "倒三角", "upward-triangle": "正三角",
-          "icon": "图标", "border": "边框", "shadow": "阴影",
-          "image": "位图", "logo": "标志", "path": "路径"}
-    if elem_id:
-        pretty = cn.get(elem_id.lower(), elem_id)
-        return f"{layer_index + 1:03d} · {pretty}"
-    bits = [f"{layer_index + 1:03d}"]
-    if tag == "g":
-        bits.append(f"组 · {meta['children']} 元素")
-    elif tag == "text" and meta["text"]:
-        bits.append(f"文本 “{meta['text'][:18]}”")
-    elif tag == "image":
-        bits.append("位图")
+    if lang == "zh":
+        cn = {"background": "背景", "rectangle": "矩形", "ellipse": "椭圆",
+              "circle": "圆形", "triangle": "三角形", "text": "文字",
+              "line": "线条", "star": "星形", "arrow": "箭头",
+              "downward-triangle": "倒三角", "upward-triangle": "正三角",
+              "icon": "图标", "border": "边框", "shadow": "阴影",
+              "image": "位图", "logo": "标志", "path": "路径"}
+        if elem_id:
+            pretty = cn.get(elem_id.lower(), elem_id)
+            return f"{layer_index + 1:03d} · {pretty}"
+        bits = [f"{layer_index + 1:03d}"]
+        if tag == "g":
+            bits.append(f"图层组 ({meta['children']})")
+        elif tag == "text" and meta["text"]:
+            bits.append(f"文本 “{meta['text'][:16]}”")
+        elif tag == "image":
+            bits.append("位图")
+        else:
+            bits.append({"path": "路径", "rect": "矩形", "circle": "圆形",
+                         "ellipse": "椭圆", "line": "直线", "polyline": "折线",
+                         "polygon": "多边形"}.get(tag, tag))
     else:
-        bits.append({"path": "路径", "rect": "矩形", "circle": "圆形",
-                     "ellipse": "椭圆", "line": "直线", "polyline": "折线",
-                     "polygon": "多边形"}.get(tag, tag))
+        en = {"background": "Background", "rectangle": "Rectangle", "ellipse": "Ellipse",
+              "circle": "Circle", "triangle": "Triangle", "text": "Text",
+              "line": "Line", "star": "Star", "arrow": "Arrow",
+              "downward-triangle": "Triangle (Down)", "upward-triangle": "Triangle (Up)",
+              "icon": "Icon", "border": "Border", "shadow": "Shadow",
+              "image": "Bitmap", "logo": "Logo", "path": "Path"}
+        if elem_id:
+            pretty = en.get(elem_id.lower(), elem_id.replace("-", " ").title())
+            return f"{layer_index + 1:03d} · {pretty}"
+        bits = [f"{layer_index + 1:03d}"]
+        if tag == "g":
+            bits.append(f"Group ({meta['children']})")
+        elif tag == "text" and meta["text"]:
+            bits.append(f"Text “{meta['text'][:16]}”")
+        elif tag == "image":
+            bits.append("Bitmap")
+        else:
+            bits.append({"path": "Vector Path", "rect": "Rectangle", "circle": "Circle",
+                         "ellipse": "Ellipse", "line": "Line", "polyline": "Polyline",
+                         "polygon": "Polygon"}.get(tag, tag.title()))
     if meta["colors"] and meta["colors"][0] not in ("none",):
         bits.append(meta["colors"][0])
     return " · ".join(bits)
@@ -132,7 +161,8 @@ def default_name(layer_index: int, meta: dict, elem_id: str = "") -> str:
 
 # ---------------------------------------------------------------------------
 class Layer:
-    __slots__ = ("index", "elem", "tag", "meta", "visible", "export", "name", "group", "ai_named")
+    __slots__ = ("index", "elem", "tag", "meta", "visible", "export", "name",
+                 "group", "ai_named", "custom_named")
 
     def __init__(self, index: int, elem: ET.Element):
         self.index = index
@@ -144,6 +174,12 @@ class Layer:
         self.name = default_name(index, self.meta, (elem.get("id") or "").strip())
         self.group = ""
         self.ai_named = False
+        self.custom_named = False
+
+    def refresh_default_name(self, lang: Optional[str] = None) -> None:
+        if not self.ai_named and not self.custom_named:
+            self.name = default_name(
+                self.index, self.meta, (self.elem.get("id") or "").strip(), lang=lang)
 
     @property
     def uid(self) -> int:

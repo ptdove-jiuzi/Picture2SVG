@@ -1,94 +1,282 @@
+<!-- markdownlint-disable MD033 MD041 -->
+
+<div align="center">
+
+<img src="docs/images/logo.png" width="118" alt="Picture2SVG" />
+
 # Picture2SVG
 
-**把任何图片变成可编辑的分层 SVG。** 由 Baidu 开源的 **Unlimited-SVG**（3.34B / 0.5B 激活）
-驱动：AI 逐笔把图片重绘为干净、语义分组的矢量图形，你可以像 Photoshop 一样
-管理图层、A/B 滑动对比、导出 SVG / 分层 PSD / PNG，还可以接入 DeepSeek API
-让大模型自动为图层命名与编排。
+### Turn any picture into **structured, editable, layered SVG** — locally, on Windows.
 
-![modes](scripts/ui_shots/mode_split.png)
+<p>
+  <a href="README_ZH.md"><img alt="Language" src="https://img.shields.io/badge/🇺🇸_English-✓-2563eb?style=for-the-badge" /></a>
+  <a href="README_ZH.md"><img alt="中文" src="https://img.shields.io/badge/🇨🇳_简体中文-README_ZH.md-64748b?style=for-the-badge" /></a>
+</p>
 
-## 特性
+<p>
+  <img alt="Platform" src="https://img.shields.io/badge/Windows-10_%7C_11-0078D6?logo=windows&logoColor=white" />
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-22c55e" />
+  <img alt="Model" src="https://img.shields.io/badge/Model-Unlimited--SVG_(MIT)-a855f7" />
+  <img alt="Backend" src="https://img.shields.io/badge/CPU_%2B_NVIDIA_CUDA_12.4-76b900?logo=nvidia&logoColor=white" />
+  <img alt="Download" src="https://img.shields.io/badge/App-65_MB_single_file-0ea5e9" />
+</p>
 
-- 🖼 **图片 → 分层 SVG**：模型看图后逐笔重绘，右侧实时预览生成过程
-- 🎚 **A/B 对比**：分割滑块（拖动分割线 / 方向键微调）· 并排 · 淡入淡出（滚轮）· 差分 · 按住空格翻转；A/B 两侧内容可自由组合（原图 / 当前图层合成）
-- 🗂 **PS 风格图层面板**：眼睛开关、Alt 点眼 Solo、双击改名、拖拽排序、勾选导出、删除；缩略图实时渲染
-- 💾 **导出**：SVG（全部 / 仅勾选层 / 无视显隐）、**分层 PSD**（层名 = 命名结果，含显隐状态与合成底图）、PNG
-- ✨ **AI 图层命名 / 编排**：填入 DeepSeek API Key，拆分完成后自动生成专业中文图层名与分组（OpenAI 兼容，模型可换）
-- 🧠 **本地推理**：CPU（含低内存 mmap 模式）或 NVIDIA GPU；模型常驻子进程，空闲自动卸载
-- ⏹ **随时停止保留半成品**：中断后已生成的部分自动闭合，可直接编辑 / 导出
-- 📦 **不内置模型**：首次运行向导引导你从 HuggingFace / hf-mirror / ModelScope 下载官方权重（断点续传），或指向已有目录
+**A/B slider comparison · Photoshop-style layer panel · Layered PSD export · DeepSeek AI layer naming · EN / 中文**
 
-## 硬件要求（实测）
+</div>
 
-| 档位 | 配置 | 实测表现 |
-|---|---|---|
-| **CPU 推理（本项目实测机）** | i5-12490F + 16GB 内存 | mmap 模式加载 ~2 秒、常驻 ~350MB 私有内存；视觉编码 ~50 秒 + 解码 **17.5 tok/s**；简单图 1 分钟、复杂图（1 万 token）约 10 分钟 |
-| CPU 低配 | 8GB 内存 | 用 1024 分辨率 + 低内存模式可跑，速度同上 |
-| **GPU 推理** | 任意 BF16 显卡（≥12GB 显存，如 RTX 3060 12GB / 4090） | 官方"实时生成"体验，BF16 全速 |
+---
 
-> 模型权重约 6.67 GB（BF16, safetensors），需要 ~7GB 以上空闲磁盘。
+## ⬇️ Direct Download
 
-## 快速开始（源码运行）
+> **No Python. No CUDA toolkit. No dependencies. Pick one file and run.**
 
-```bash
-# 1. Python 3.12
-uv venv .venv --python 3.12        # 或 python -m venv .venv
+<div align="center">
 
-# 2. 依赖
-uv pip install --python .venv/Scripts/python.exe -r requirements.txt
-#    或: pip install -r requirements.txt
+| Download | Size | What it is |
+|:--|:--:|:--|
+| **[⬇ Picture2SVG-Setup.exe](https://github.com/ptdove-jiuzi/Picture2SVG/releases/latest/download/Picture2SVG-Setup.exe)** | **65.5 MB** | **Recommended.** Graphical Windows installer: choose install folder, create desktop / Start Menu shortcuts, launch when done. |
+| **[⬇ Picture2SVG.exe](https://github.com/ptdove-jiuzi/Picture2SVG/releases/latest/download/Picture2SVG.exe)** | **65.4 MB** | Portable single file. No `_internal` folder, no install — copy anywhere and double-click. |
 
-# 3. 运行
+<sub>→ See all builds on the [**Releases page**](https://github.com/ptdove-jiuzi/Picture2SVG/releases) · Windows 10 / 11, x64</sub>
+
+</div>
+
+### First launch: a 2-step onboarding guide
+
+The app is intentionally tiny (**65 MB**). The heavy parts are fetched **on demand, from official upstream sources, into a folder you choose**:
+
+<table>
+<tr><th align="left" width="150">Step</th><th align="left">What happens</th></tr>
+<tr>
+<td><b>1 · Runtime</b><br><sub>~250 MB CPU<br>~2.7 GB CUDA</sub></td>
+<td>The onboarding guide detects your GPU and offers <b>NVIDIA CUDA 12.4</b> or <b>CPU</b> PyTorch. One click downloads and configures an isolated Python 3.12 runtime — every package from its official source: <a href="https://www.python.org/ftp/python/3.12.9/">python.org</a> · <a href="https://download.pytorch.org/whl/cu124">download.pytorch.org/whl/cu124</a> · <a href="https://download.pytorch.org/whl/cpu">/whl/cpu</a> · <a href="https://pypi.org/simple">pypi.org</a>. Live progress + pip log in the dialog.</td>
+</tr>
+<tr>
+<td><b>2 · Model</b><br><sub>6.67 GB</sub></td>
+<td><code>baidu/Unlimited-SVG</code> weights are downloaded from <b>Hugging Face</b>, <b>hf-mirror.com</b> or <b>ModelScope</b> — resumable, or point at a folder you already have.</td>
+</tr>
+</table>
+
+Nothing is bundled, nothing is silently installed system-wide: the runtime lives in a folder you pick and can be deleted like any other folder.
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+
+**A/B slider — original on the left, vector redraw on the right, drag the divider**
+
+<img src="docs/images/ui_en_split.png" alt="A/B slider comparison" width="880" />
+
+<br><br>
+
+**Photoshop-style layer panel — visibility, solo, rename, reorder, per-layer export**
+
+<img src="docs/images/ui_zh_split.png" alt="Chinese UI with layer panel" width="880" />
+
+<br><br>
+
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="docs/images/wizard_en_onboarding.png" alt="Onboarding guide" />
+<br><sub><b>First-run onboarding</b> — bilingual, detects your GPU</sub>
+</td>
+<td align="center" width="50%">
+<img src="docs/images/settings_en_runtime.png" alt="Runtime environment settings" />
+<br><sub><b>Runtime Environment</b> — official PyTorch install, live log</sub>
+</td>
+</tr>
+</table>
+
+</div>
+
+---
+
+## ✨ Why this is different
+
+Most image→SVG tools give you **one flat path soup**. Picture2SVG gives you **a layered document you can actually edit** — because Unlimited-SVG redraws images stroke-by-stroke into *grouped, id-tagged* SVG elements, and this app turns every one of them into a real layer.
+
+<table>
+<tr><th align="left" width="230">Feature</th><th align="left">Details</th></tr>
+<tr>
+<td><b>🎚 Five comparison modes</b></td>
+<td><b>Slider</b> (drag / arrow keys ±1 %, Shift ±5 %) · <b>Side by side</b> · <b>Crossfade</b> (mouse wheel) · <b>Difference heatmap</b> · <b>Hold Space to flip</b>. Fully hot-switchable, divider position preserved. Either side can show the <b>original</b> or the <b>SVG composite</b> — mix freely.</td>
+</tr>
+<tr>
+<td><b>🗂 Real layer tree</b></td>
+<td>Every top-level SVG child becomes a layer (structure-agnostic: works with any model output). Eye toggle, <b>Alt+click for Solo</b>, double-click rename, drag to reorder paint order, per-layer export checkbox, delete, live-rendered thumbnails and colour swatches.</td>
+</tr>
+<tr>
+<td><b>💾 Layered PSD export</b></td>
+<td>Not a flattened image — a genuine Photoshop document with one layer per SVG group, correct names, correct visibility state, and a flattened composite preview baked in.</td>
+</tr>
+<tr>
+<td><b>⏹ Stop anytime, keep the work</b></td>
+<td>Generation is streamed token by token with live re-render. Stop during decoding → the partial SVG is auto-closed and stays fully editable. Stop during vision prefill → the worker is recycled in 1.6 s (nothing had been produced yet).</td>
+</tr>
+<tr>
+<td><b>🤖 AI layer naming</b></td>
+<td>Optional DeepSeek (any OpenAI-compatible endpoint) reads each layer's structure — element type, geometry, palette, text content — and returns professional layer names + semantic groups, in English or Chinese.</td>
+</tr>
+<tr>
+<td><b>🌐 Bilingual UI</b></td>
+<td>English by default. One click on `EN / 中文` — or the picker in Settings — and the whole interface, dialogs, onboarding guide and default layer names switch instantly, no restart.</td>
+</tr>
+<tr>
+<td><b>🧠 Runs on your terms</b></td>
+<td>CPU-only laptop or NVIDIA GPU. Zero-copy `mmap` weight loading on Windows (≈2 s model load, ~350 MB private RAM) so 16 GB machines work; BF16 CUDA when a card is present. AMD/Intel GPUs simply fall back to CPU.</td>
+</tr>
+<tr>
+<td><b>✈️ No model redistribution</b></td>
+<td>The app contains no weights and ships no torch build. Both come straight from official mirrors, so licensing stays clean and the download stays 65 MB.</td>
+</tr>
+</table>
+
+---
+
+## 🚀 Quick start
+
+### Option A — Installer (recommended)
+
+1. Download **`Picture2SVG-Setup.exe`** from [Releases](https://github.com/ptdove-jiuzi/Picture2SVG/releases).
+2. Run it, pick a folder, tick *desktop shortcut*, click **Install Now**.
+3. Follow the **2-step onboarding guide** → then open an image and press **Vectorize**.
+
+### Option B — Portable
+
+Copy `Picture2SVG.exe` anywhere (USB stick works) and double-click it.
+
+### Option C — From source
+
+```powershell
+git clone https://github.com/ptdove-jiuzi/Picture2SVG.git
+cd Picture2SVG
+
+uv venv .venv --python 3.12
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+
 python run.py
 ```
 
-首次启动会出现模型向导：
-- **下载**：选 hf-mirror（国内推荐）/ HuggingFace 官方 / ModelScope，支持断点续传；
-- **或手动**：自行下载 `baidu/Unlimited-SVG` 全部快照文件放入一个文件夹，在向导里选中即可。
+<sub>Source mode needs the AI packages locally (`requirements.txt`). The packaged EXE does not — it fetches them through Settings.</sub>
 
-然后：打开图片 → 开始拆分 → 左图原图 / 右图逐笔重绘 → 图层面板随便玩 → 导出。
+---
 
-### 使用 DeepSeek AI 命名
+## ⚙️ Hardware & measured performance
 
-设置 → DeepSeek API → 填入 API Key（默认官方端点，点「刷新模型列表」可选你账号下的模型，如 flash 系列）→ 主界面点 **AI 图层命名 ✨**。
+All numbers below are **measured**, not estimated — Intel i5-12490F (6C/12T), 16 GB RAM, no NVIDIA GPU, `mmap` precision, 1024 × 1024 inference:
 
-## 打包（可选）
+| Stage | Measured |
+|:--|:--|
+| Model load (`mmap`, zero-copy) | **~2 s**, ~350 MB private RAM |
+| Vision encoding + prefill | ~52 s |
+| Token decoding | **17.5 tok/s** |
+| Simple image end-to-end (235 tokens) | **76 s** |
+| Complex image (≈10 k tokens) | ~10 min — interruptible, partial result kept |
+| Resident working set | ~6.4 GB (file-backed pages, not commit) |
 
-```powershell
-uv pip install --python .venv/Scripts/python.exe pyinstaller
-.venv\Scripts\python.exe -m PyInstaller scripts\picture2svg.spec
-# 产物在 dist\Picture2SVG\，运行 Picture2SVG.exe
+**With an NVIDIA GPU** the same build runs the official BF16/CUDA path (`torch.autocast("cuda", bfloat16)`, 2048 × 2048 global view) and is dramatically faster. *GPU timings are hardware-dependent and were not measured on the development machine — contributions of benchmark numbers are welcome.*
+
+| Tier | Requirement | Recommended settings |
+|:--|:--|:--|
+| **CPU** | 16 GB RAM, AVX2, ~3 GB free on the runtime drive | resolution `1024`, precision `auto (mmap)`, low-memory attention ON |
+| **CPU (tight RAM)** | 8 GB RAM | resolution `1024`, close other apps |
+| **NVIDIA GPU** | Any BF16-capable card (12 GB+ VRAM comfortable) | resolution `2048`, precision `auto (BF16)` |
+
+---
+
+## 🧩 How it works
+
+```
+┌────────────── Picture2SVG.exe (65 MB, no torch inside) ───────────────┐
+│  Qt GUI: A/B compare view · layer panel · settings · onboarding      │
+│                                                                     │
+│  QProcess ──JSON-lines──►  <your runtime>/python.exe                 │
+│                            -m picture2svg.core.worker               │
+│                                    │                                │
+│                                    ├─ model_loader  (mmap / BF16)   │
+│                                    ├─ runner        (stream + abort)│
+│                                    └─ svg doc       (partial-safe)  │
+│                                                                     │
+│  Exports (GUI thread): SVG (all / checked / visible) · PSD · PNG     │
+└─────────────────────────────────────────────────────────────────────┘
+              ▲                                  ▲
+   official Python + PyTorch          baidu/Unlimited-SVG weights
+   (python.org / pytorch.org)         (Hugging Face · hf-mirror · ModelScope)
 ```
 
-## 目录结构
+**Why a subprocess?** The model needs ~6.7 GB; the GUI needs ~150 MB. Isolating inference means the model can be unloaded on idle, cancelled safely, and a crash can never take the editor down with it.
+
+**Why is the EXE only 65 MB?** PyTorch and Transformers are *excluded* from the build and executed by the external runtime you configure. The app also ships a tiny copy of the worker sources so that runtime can run them without a checkout.
 
 ```
 picture2svg/
-├── core/         worker(子进程协议) · runner(设备无关推理) · model_manager(校验/下载/补丁) · deepseek(API)
-├── svg/          document(图层解析/序列化) · render(Qt 栅格化)
-├── export/       exporters(SVG/PNG/PSD) · psd(pytoshop 兼容层)
-└── ui/           main_window · compare_view(A/B对比) · layer_panel · settings · wizard · inference_bridge
-scripts/          smoke_test · e2e_test · ui_test · picture2svg.spec · build_win.ps1
+├── core/     worker (stdio protocol) · runner (device-agnostic inference)
+│            env_manager (official runtime installer) · hw_probe · model_manager · deepseek
+├── svg/      document (layer tree, partial-safe parsing) · render (Qt rasterizer)
+├── export/   exporters (SVG / PSD / PNG) · psd (pytoshop compatibility layer)
+└── ui/       main_window · compare_view · layer_panel · settings_dialog
+             model_wizard (onboarding) · inference_bridge · icons
 ```
 
-## 常见问题
+---
 
-- **Windows 上为什么用 mmap 精度模式？** PyTorch 的 Windows 轮子不含 INT8 `quantized::linear`
-  CPU 内核；mmap 零拷贝方案保证 BF16 原味精度的同时，让 16GB 内存的机器也能跑
-  （权重常驻文件映射页，由操作系统按需换入换出，不占 Commit）。Linux 低内存机器可选择 int8 模式。
-- **模型目录校验失败？** 需要官方快照的完整文件（软件会列出缺失项）。hf-mirror 下载偶发
-  中断没关系，重新点下载会断点续传。
-- **推理太慢？** CPU 上建议 1024 分辨率；或使用 NVIDIA 显卡（设置 → 计算设备 → CUDA）。
-- **AMD / Intel 显卡？** 官方推理管线为 CUDA；非 NVIDIA 显卡请使用 CPU 模式。
+## ❓ FAQ
 
-## 许可与致谢
+<details>
+<summary><b>The runtime download failed / is slow. What now?</b></summary>
 
-- 代码：MIT（见 [LICENSE](LICENSE)）
-- 模型：**Unlimited-SVG © Baidu Inc.（MIT）**——见 [NOTICE](NOTICE)，本软件不分发权重
-- 模型架构源自 [DeepSeek-OCR](https://github.com/deepseek-ai/DeepSeek-OCR)
-- UI 框架：Qt for Python（PySide6）
+Retry — pip resumes where it stopped. Behind a slow link to PyPI, switch *PyPI Package Index* to the Tsinghua mirror in **Settings → Runtime Environment**. You can also press **Browse…** and select any existing Python 3.12 environment that already has `torch` + `transformers`.
+</details>
 
-## 引用本软件的同时请引用模型
+<details>
+<summary><b>Do I need to install CUDA or cuDNN myself?</b></summary>
+
+No. The CUDA build pulls the official PyTorch wheels, which bundle the CUDA 12.4 runtime. You only need a reasonably recent NVIDIA driver. If no NVIDIA GPU is found the app stays on CPU automatically.
+</details>
+
+<details>
+<summary><b>I have an AMD / Intel GPU. Can it be used?</b></summary>
+
+The upstream model pipeline is CUDA-oriented, so non-NVIDIA cards run in CPU mode. It works, just slower.
+</details>
+
+<details>
+<summary><b>Why `mmap` precision on Windows?</b></summary>
+
+Official PyTorch Windows wheels ship without the INT8 `quantized::linear` CPU kernels, and resident BF16 needs ~8 GB of free commit. Memory-mapping the safetensors file keeps **full BF16 fidelity** while letting the OS page weights in and out — the model file itself is the backing store. Linux builds can use stream-quantized INT8 instead.
+</details>
+
+<details>
+<summary><b>Where is my data / API key stored?</b></summary>
+
+`%APPDATA%\Picture2SVG\config.json`. The DeepSeek key never leaves your machine except in requests to the endpoint you configure. Images are only read from disk and passed to your local model.
+</details>
+
+<details>
+<summary><b>The output SVG has too few / too many layers.</b></summary>
+
+Raise **Max Generated Tokens** (complex photos need 10 000+). For photos, try temperature `0.5–0.8` to avoid repetitive strokes; for CAD, diagrams and charts keep `0–0.3`. You can also stop early and edit the partial result.
+</details>
+
+---
+
+## 🙏 Model attribution
+
+**This project is a Windows front-end. All of the intelligence comes from Baidu's open-source model — please cite the model, not just this app.**
+
+<table>
+<tr><td><b>Model</b></td><td><a href="https://huggingface.co/baidu/Unlimited-SVG">baidu/Unlimited-SVG</a> — “Unlimited SVG Works: Trace On — Projection of Visual Worlds into SVG-Anything”</td></tr>
+<tr><td><b>Author</b></td><td>Baidu Inc. — ERNIE Multimodal Team</td></tr>
+<tr><td><b>License</b></td><td>MIT</td></tr>
+<tr><td><b>Size</b></td><td>3.34 B parameters total · ≈0.5 B activated per token (MoE)</td></tr>
+<tr><td><b>Lineage</b></td><td>Built on <a href="https://github.com/deepseek-ai/DeepSeek-OCR">DeepSeek-OCR</a>: DeepEncoder compresses a 2048 × 2048 image into 1024 vision tokens; a DeepSeek-V2 MoE decoder redraws it as SVG</td></tr>
+<tr><td><b>Links</b></td><td><a href="https://github.com/baidu/Unlimited-SVG">GitHub</a> · <a href="https://huggingface.co/baidu/Unlimited-SVG">Hugging Face</a> · <a href="https://modelscope.cn/models/baidu/Unlimited-SVG">ModelScope</a> · <a href="https://unlimited-svg.github.io/">Project page</a></td></tr>
+</table>
 
 ```bibtex
 @misc{unlimitedsvg2026,
@@ -98,3 +286,25 @@ scripts/          smoke_test · e2e_test · ui_test · picture2svg.spec · build
   url    = {https://unlimited-svg.github.io/}
 }
 ```
+
+### How this repository relates to the official code
+
+The upstream inference script targets Linux + CUDA. This project does **not** change the model's mathematics; it:
+
+1. reimplements `model.infer()`'s global-view path (`crop_mode=False`) in a device-agnostic way so it runs on Windows CPU **and** CUDA;
+2. applies one minimal, documented device patch to the official remote code on first load — `masked_scatter_(…cuda())` → `.to(inputs_embeds.device)`, original kept as `.bak`, behaviour on CUDA unchanged;
+3. adds streaming output, cancellation, chunked low-memory attention for 2048² SAM, and memory-mapped weight loading.
+
+See [NOTICE](NOTICE) for the full third-party list.
+
+---
+
+<div align="center">
+
+**Built with** PySide6 (Qt for Python) · PyTorch · Hugging Face Transformers · pytoshop
+
+**Code:** [MIT](LICENSE) · **Model:** [MIT](https://huggingface.co/baidu/Unlimited-SVG) © Baidu Inc. · **Weights are never redistributed by this project**
+
+<sub>If this saved you an afternoon of tracing, a ⭐ helps other people find it.</sub>
+
+</div>
