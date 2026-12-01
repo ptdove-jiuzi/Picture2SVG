@@ -30,6 +30,7 @@ from picture2svg.settings import SETTINGS
 from picture2svg.svg.document import SVGDocument, extract_svg
 from picture2svg.svg.render import render_pixmap
 from picture2svg.ui.compare_view import MODE_KEYS, MODES, CompareView
+from picture2svg.ui.download_bus import DOWNLOAD_BUS
 from picture2svg.ui.icons import (
     app_icon,
     app_logo_pixmap,
@@ -438,6 +439,55 @@ class MainWindow(QMainWindow):
         self.progress.setFixedHeight(10)
         sb.addPermanentWidget(self.progress)
 
+        # ---- Background Runtime Environment download progress bar ----
+        self.env_dl_box = QWidget()
+        env_lay = QHBoxLayout(self.env_dl_box)
+        env_lay.setContentsMargins(6, 0, 6, 0)
+        env_lay.setSpacing(6)
+        self.env_dl_label = QLabel("Env 0%")
+        self.env_dl_label.setStyleSheet("color:#38BDF8; font-size:11px; font-weight:700;")
+        self.env_dl_bar = QProgressBar()
+        self.env_dl_bar.setRange(0, 100)
+        self.env_dl_bar.setValue(0)
+        self.env_dl_bar.setFixedWidth(120)
+        self.env_dl_bar.setFixedHeight(12)
+        self.env_dl_bar.setTextVisible(True)
+        self.env_dl_bar.setFormat("%p%")
+        env_lay.addWidget(self.env_dl_label)
+        env_lay.addWidget(self.env_dl_bar)
+        self.env_dl_box.setVisible(DOWNLOAD_BUS.is_env_running())
+        sb.addPermanentWidget(self.env_dl_box)
+
+        # ---- Background Model download progress bar ----
+        self.model_dl_box = QWidget()
+        mdl_lay = QHBoxLayout(self.model_dl_box)
+        mdl_lay.setContentsMargins(6, 0, 6, 0)
+        mdl_lay.setSpacing(6)
+        self.model_dl_label = QLabel("Model 0%")
+        self.model_dl_label.setStyleSheet("color:#C084FC; font-size:11px; font-weight:700;")
+        self.model_dl_bar = QProgressBar()
+        self.model_dl_bar.setRange(0, 100)
+        self.model_dl_bar.setValue(0)
+        self.model_dl_bar.setFixedWidth(120)
+        self.model_dl_bar.setFixedHeight(12)
+        self.model_dl_bar.setTextVisible(True)
+        self.model_dl_bar.setFormat("%p%")
+        self.model_dl_bar.setStyleSheet(
+            "QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #A855F7, stop:1 #6366F1); border-radius:4px; }"
+        )
+        mdl_lay.addWidget(self.model_dl_label)
+        mdl_lay.addWidget(self.model_dl_bar)
+        self.model_dl_box.setVisible(DOWNLOAD_BUS.is_model_running())
+        sb.addPermanentWidget(self.model_dl_box)
+
+        # Wire DOWNLOAD_BUS signals to the bottom status bar
+        DOWNLOAD_BUS.envStarted.connect(lambda: self.env_dl_box.setVisible(True))
+        DOWNLOAD_BUS.envProgress.connect(self._on_sb_env_prog)
+        DOWNLOAD_BUS.envFinished.connect(self._on_sb_env_done)
+        DOWNLOAD_BUS.modelStarted.connect(lambda: self.model_dl_box.setVisible(True))
+        DOWNLOAD_BUS.modelProgress.connect(self._on_sb_model_prog)
+        DOWNLOAD_BUS.modelFinished.connect(self._on_sb_model_done)
+
         self.ram_label = QLabel("")
         self.ram_label.setStyleSheet(
             "color:#93C5FD; background:#151F34; border:1px solid #233252; "
@@ -469,6 +519,34 @@ class MainWindow(QMainWindow):
     def _toggle_language(self):
         new_lang = "zh" if current_lang() == "en" else "en"
         set_lang(new_lang)
+
+    def _on_sb_env_prog(self, pct: int, text: str):
+        self.env_dl_box.setVisible(True)
+        self.env_dl_bar.setValue(pct)
+        self.env_dl_label.setText(tr("sb_env_dl", pct=pct))
+        self.env_dl_box.setToolTip(text)
+        if not self.bridge.is_busy():
+            self.status_label.setText(f"[{tr('sb_env_dl', pct=pct)}] {text}")
+
+    def _on_sb_env_done(self, ok: bool, summary: str):
+        self.env_dl_box.setVisible(False)
+        if not self.bridge.is_busy():
+            self.status_label.setText(tr("sb_env_done", msg=summary))
+        self._update_start_state()
+
+    def _on_sb_model_prog(self, pct: int, text: str):
+        self.model_dl_box.setVisible(True)
+        self.model_dl_bar.setValue(pct)
+        self.model_dl_label.setText(tr("sb_model_dl", pct=pct))
+        self.model_dl_box.setToolTip(text)
+        if not self.bridge.is_busy():
+            self.status_label.setText(f"[{tr('sb_model_dl', pct=pct)}] {text}")
+
+    def _on_sb_model_done(self, ok: bool, summary: str):
+        self.model_dl_box.setVisible(False)
+        if not self.bridge.is_busy():
+            self.status_label.setText(tr("sb_model_done", msg=summary))
+        self._update_start_state()
 
     def retranslate(self):
         self.brand_sub.setText(tr("app_subtitle"))
@@ -565,6 +643,8 @@ class MainWindow(QMainWindow):
                 if act == "env":
                     self.open_settings(initial_tab=1)
                 elif act == "download":
+                    src = w.result_action[1] or SETTINGS.get("download_source", "hf-mirror")
+                    DOWNLOAD_BUS.start_model_download(SETTINGS.get("model_dir", ""), src)
                     self.open_settings(initial_tab=2)
         self._update_start_state()
 

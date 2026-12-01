@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Settings dialog: Language & Inference, Runtime Environment (Official PyTorch), Model Directory, DeepSeek API, About."""
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -22,81 +22,8 @@ from PySide6.QtWidgets import (
 from picture2svg.core import env_manager, model_manager
 from picture2svg.core.hw_probe import gpu_info, memory_info, recommend_precision
 from picture2svg.i18n import current_lang, set_lang, tr
+from picture2svg.ui.download_bus import DOWNLOAD_BUS
 from picture2svg.ui.icons import app_icon, app_logo_pixmap
-
-
-class DownloadThread(QThread):
-    progress = Signal(str)
-    finished_ok = Signal(bool)
-
-    def __init__(self, model_dir, source):
-        super().__init__()
-        self.model_dir = model_dir
-        self.source = source
-        self._cancel = False
-
-    def cancel(self):
-        self._cancel = True
-
-    def run(self):
-        def cb(info):
-            kind = info.get("kind", "")
-            if kind == "progress":
-                done, total = info.get("done", 0), info.get("total", 0)
-                spd = info.get("speed", 0) / 1e6
-                self.progress.emit(
-                    f"{info.get('name')}: {done/1e6:.0f}/{total/1e6:.0f} MB "
-                    f"({spd:.1f} MB/s)")
-            elif kind in ("file_done",):
-                self.progress.emit(f"● {info.get('name')}")
-            elif kind in ("retry", "err"):
-                self.progress.emit(f"Retry: {info.get('name')} {info.get('error','')}")
-            elif kind == "start":
-                gb = info.get("total_missing", 0) / 1e9
-                self.progress.emit(f"Downloading (~{gb:.2f} GB remaining)…")
-            elif kind == "finished":
-                self.progress.emit("● Verified" if info.get("ok") else "● Verification failed")
-
-        try:
-            dl = model_manager.ModelDownloader(
-                self.model_dir, self.source, progress=cb,
-                should_cancel=lambda: self._cancel)
-            ok = dl.run()
-            self.finished_ok.emit(ok)
-        except Exception as e:
-            self.progress.emit(f"Error: {e}")
-            self.finished_ok.emit(False)
-
-
-class RuntimeInstallThread(QThread):
-    logLine = Signal(str)
-    progress = Signal(int, str)
-    finishedResult = Signal(bool, str)
-
-    def __init__(self, runtime_dir: str, profile: str, use_mirror: bool):
-        super().__init__()
-        self.runtime_dir = runtime_dir
-        self.profile = profile
-        self.use_mirror = use_mirror
-        self._cancel = False
-        self._installer = None
-
-    def cancel(self):
-        self._cancel = True
-        if self._installer:
-            self._installer.cancel()
-
-    def run(self):
-        self._installer = env_manager.RuntimeInstaller(
-            runtime_dir=self.runtime_dir,
-            profile=self.profile,
-            use_pypi_mirror=self.use_mirror,
-            on_log=self.logLine.emit,
-            on_progress=self.progress.emit,
-            should_cancel=lambda: self._cancel,
-        )
-        ok, summary = self._installer.run()
-        self.finishedResult.emit(ok, summary)
 
 
 class RuntimeWidget(QWidget):
@@ -105,7 +32,6 @@ class RuntimeWidget(QWidget):
     def __init__(self, settings, parent=None):
         super().__init__(parent)
         self.settings = settings
-        self._thread: RuntimeInstallThread = None
 
         lay = QFormLayout(self)
         lay.setContentsMargins(16, 16, 16, 16)
@@ -165,8 +91,9 @@ class RuntimeWidget(QWidget):
         self.prog_bar = QProgressBar()
         self.prog_bar.setRange(0, 100)
         self.prog_bar.setValue(0)
-        self.prog_bar.setFixedHeight(14)
-        self.prog_bar.setVisible(False)
+        self.prog_bar.setFixedHeight(16)
+        self.prog_bar.setTextVisible(True)
+        self.prog_bar.setFormat("%p%")
         lay.addRow("", self.prog_bar)
 
         self.prog_label = QLabel("")
@@ -187,6 +114,22 @@ class RuntimeWidget(QWidget):
         self.note_label.setStyleSheet("color:#64748B; font-size:11px;")
         self.note_label.setWordWrap(True)
         lay.addRow("", self.note_label)
+
+        # Attach to global DOWNLOAD_BUS so progress survives closing & re-opening Settings
+        DOWNLOAD_BUS.envLog.connect(self.log_box.appendPlainText)
+        DOWNLOAD_BUS.envProgress.connect(self._on_prog)
+        DOWNLOAD_BUS.envFinished.connect(self._on_done)
+
+        if DOWNLOAD_BUS.env_logs:
+            self.log_box.setPlainText("\n".join(DOWNLOAD_BUS.env_logs))
+        if DOWNLOAD_BUS.is_env_running():
+            self.install_btn.setEnabled(False)
+            self.check_btn.setEnabled(False)
+            self.prog_bar.setValue(DOWNLOAD_BUS.env_pct)
+            self.prog_label.setText(DOWNLOAD_BUS.env_text)
+        elif DOWNLOAD_BUS.env_text:
+            self.prog_bar.setValue(DOWNLOAD_BUS.env_pct)
+            self.prog_label.setText(DOWNLOAD_BUS.env_text)
 
         self.retranslate()
 
@@ -209,8 +152,9 @@ class RuntimeWidget(QWidget):
         d = QFileDialog.getExistingDirectory(
             self, tr("lbl_runtime_dir"), self.dir_edit.text() or "")
         if d:
-            self.dir_edit.setText(d)
-            self.settings["runtime_dir"] = d
+            norm = env_manager.normalize_runtime_dir(d)
+            self.dir_edit.setText(norm)
+            self.settings["runtime_dir"] = norm
             self.settings.save()
             self._refresh_status()
             self.changed.emit()
@@ -226,9 +170,11 @@ class RuntimeWidget(QWidget):
             self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
 
     def _install(self):
-        d = self.dir_edit.text().strip()
-        if not d:
+        raw_d = self.dir_edit.text().strip()
+        if not raw_d:
             return
+        d = env_manager.normalize_runtime_dir(raw_d)
+        self.dir_edit.setText(d)
         prof = self.prof_combo.currentData()
         mirror = bool(self.pypi_combo.currentData())
         self.settings["runtime_dir"] = d
@@ -238,15 +184,9 @@ class RuntimeWidget(QWidget):
 
         self.log_box.clear()
         self.prog_bar.setValue(0)
-        self.prog_bar.setVisible(True)
         self.install_btn.setEnabled(False)
         self.check_btn.setEnabled(False)
-
-        self._thread = RuntimeInstallThread(d, prof, mirror)
-        self._thread.logLine.connect(self.log_box.appendPlainText)
-        self._thread.progress.connect(self._on_prog)
-        self._thread.finishedResult.connect(self._on_done)
-        self._thread.start()
+        DOWNLOAD_BUS.start_env_download(d, prof, mirror)
 
     def _on_prog(self, pct: int, msg: str):
         self.prog_bar.setValue(max(0, min(100, pct)))
@@ -255,6 +195,7 @@ class RuntimeWidget(QWidget):
     def _on_done(self, ok: bool, summary: str):
         self.install_btn.setEnabled(True)
         self.check_btn.setEnabled(True)
+        self.prog_bar.setValue(100 if ok else self.prog_bar.value())
         self.prog_label.setText(("● " if not summary.startswith("●") else "") + summary)
         self._refresh_status()
         self.changed.emit()
@@ -266,10 +207,9 @@ class ModelWidget(QWidget):
     def __init__(self, settings, parent=None):
         super().__init__(parent)
         self.settings = settings
-        self._dl_thread = None
         lay = QFormLayout(self)
         lay.setContentsMargins(16, 16, 16, 16)
-        lay.setSpacing(12)
+        lay.setSpacing(11)
 
         self.lbl_dir = QLabel()
         self.dir_edit = QLineEdit(settings.get("model_dir", ""))
@@ -296,6 +236,12 @@ class ModelWidget(QWidget):
         if idx >= 0:
             self.source_combo.setCurrentIndex(idx)
         self.dl_btn = QPushButton()
+        self.dl_btn.setStyleSheet(
+            "QPushButton { background:#0284C7; color:#FFFFFF; border:1px solid #38BDF8; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            "QPushButton:hover { background:#0369A1; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
         self.dl_btn.clicked.connect(self._download)
         self.open_repo_btn = QPushButton()
         self.open_repo_btn.clicked.connect(self._open_repo)
@@ -306,14 +252,35 @@ class ModelWidget(QWidget):
         w2.setLayout(src_row)
         lay.addRow("", w2)
 
+        # Visual percentage progress bar for Model Download
+        self.prog_bar = QProgressBar()
+        self.prog_bar.setRange(0, 100)
+        self.prog_bar.setValue(0)
+        self.prog_bar.setFixedHeight(16)
+        self.prog_bar.setTextVisible(True)
+        self.prog_bar.setFormat("%p%")
+        lay.addRow("", self.prog_bar)
+
         self.progress_label = QLabel("")
-        self.progress_label.setStyleSheet("color:#94A3B8;")
+        self.progress_label.setStyleSheet("color:#38BDF8; font-size:11.5px;")
+        self.progress_label.setWordWrap(True)
         lay.addRow("", self.progress_label)
 
         self.note_label = QLabel()
         self.note_label.setStyleSheet("color:#94A3B8; line-height:1.4;")
         self.note_label.setWordWrap(True)
         lay.addRow("", self.note_label)
+
+        # Attach to global DOWNLOAD_BUS
+        DOWNLOAD_BUS.modelProgress.connect(self._on_prog)
+        DOWNLOAD_BUS.modelFinished.connect(self._dl_finished)
+        if DOWNLOAD_BUS.is_model_running():
+            self.dl_btn.setEnabled(False)
+            self.prog_bar.setValue(DOWNLOAD_BUS.model_pct)
+            self.progress_label.setText(DOWNLOAD_BUS.model_text)
+        elif DOWNLOAD_BUS.model_text:
+            self.prog_bar.setValue(DOWNLOAD_BUS.model_pct)
+            self.progress_label.setText(DOWNLOAD_BUS.model_text)
 
         self.retranslate()
 
@@ -345,8 +312,14 @@ class ModelWidget(QWidget):
         if ok:
             self.status_label.setText(tr("model_ok"))
             self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
+            if not DOWNLOAD_BUS.is_model_running():
+                self.prog_bar.setValue(100)
         else:
             left = model_manager.missing_bytes(d) / 1e9
+            total_gb = 6.68
+            pct = int(100 * max(0.0, total_gb - left) / total_gb)
+            if not DOWNLOAD_BUS.is_model_running():
+                self.prog_bar.setValue(pct)
             self.status_label.setText(
                 tr("model_missing", n=len(missing), gb=left, files=", ".join(missing[:3])))
             self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
@@ -357,21 +330,29 @@ class ModelWidget(QWidget):
         QDesktopServices.openUrl(QUrl("https://huggingface.co/baidu/Unlimited-SVG"))
 
     def _download(self):
-        self.settings["download_source"] = self.source_combo.currentData()
+        d = self.dir_edit.text().strip()
+        if not d:
+            return
+        src = self.source_combo.currentData()
+        self.settings["model_dir"] = d
+        self.settings["download_source"] = src
         self.settings.save()
-        self._dl_thread = DownloadThread(self.dir_edit.text(),
-                                         self.source_combo.currentData())
         self.progress_label.setText(tr("dl_prep"))
-        self._dl_thread.progress.connect(self.progress_label.setText)
-        self._dl_thread.finished_ok.connect(self._dl_finished)
         self.dl_btn.setEnabled(False)
-        self._dl_thread.start()
+        DOWNLOAD_BUS.start_model_download(d, src)
 
-    def _dl_finished(self, ok):
+    def _on_prog(self, pct: int, text: str):
+        self.prog_bar.setValue(max(0, min(100, pct)))
+        self.progress_label.setText(text)
+
+    def _dl_finished(self, ok: bool, summary: str):
         self.dl_btn.setEnabled(True)
         self._refresh_status()
         if ok:
+            self.prog_bar.setValue(100)
             self.progress_label.setText(tr("dl_done"))
+        else:
+            self.progress_label.setText(summary)
         self.changed.emit()
 
 
@@ -706,7 +687,8 @@ class SettingsDialog(QDialog):
         s["cpu_threads"] = self.threads_spin.value()
         s["low_mem"] = self.lowmem_check.currentData()
         s["idle_unload_min"] = self.idle_spin.value()
-        s["runtime_dir"] = self.runtime_widget.dir_edit.text().strip()
+        raw_rt = self.runtime_widget.dir_edit.text().strip()
+        s["runtime_dir"] = env_manager.normalize_runtime_dir(raw_rt) if raw_rt else raw_rt
         s["runtime_profile"] = self.runtime_widget.prof_combo.currentData()
         s["use_pypi_mirror"] = bool(self.runtime_widget.pypi_combo.currentData())
         s["model_dir"] = self.dir_edit_for_save()

@@ -127,6 +127,10 @@ STRINGS = {
         "status_done_aborted": "Stopped (Partial kept) · {n} layers · {tokens} tokens · {elapsed:.0f}s",
         "status_no_svg": "No valid SVG generated",
         "status_aborted_empty": "Stopped before any layer was generated (model reloads instantly next time)",
+        "sb_env_dl": "Env {pct}%",
+        "sb_model_dl": "Model {pct}%",
+        "sb_env_done": "Runtime environment configured: {msg}",
+        "sb_model_done": "Model download finished: {msg}",
         "device_resident": "{device} · {ram:.0f} MB",
 
         # Dialogs & Alerts
@@ -326,6 +330,10 @@ STRINGS = {
         "status_done_aborted": "已停止（保留半成品）· {n} 个图层 · {tokens} tokens · 用时 {elapsed:.0f}s",
         "status_no_svg": "未生成有效 SVG",
         "status_aborted_empty": "已停止（尚未生成图层；下次启动无需重新下载环境，模型 2 秒内重新加载）",
+        "sb_env_dl": "环境下载 {pct}%",
+        "sb_model_dl": "模型下载 {pct}%",
+        "sb_env_done": "运行环境配置完成：{msg}",
+        "sb_model_done": "模型下载完成：{msg}",
         "device_resident": "{device} · {ram:.0f} MB",
 
         # Dialogs & Alerts

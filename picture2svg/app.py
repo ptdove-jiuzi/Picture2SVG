@@ -97,6 +97,10 @@ QProgressBar {
     background: #172033;
     border: 1px solid #263554;
     border-radius: 5px;
+    text-align: center;
+    color: #F8FAFC;
+    font-weight: 700;
+    font-size: 10.5px;
 }
 QProgressBar::chunk {
     background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #22D3EE, stop:1 #2563EB);

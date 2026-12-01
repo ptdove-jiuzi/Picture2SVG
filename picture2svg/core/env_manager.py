@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Official Runtime Environment Manager for Picture2SVG.
 
-Allows the lightweight single-file Picture2SVG.exe (~55 MB, no bundled torch)
+Allows the lightweight single-file Picture2SVG.exe (~65 MB, no bundled torch)
 to download and configure an isolated Python 3.12 + PyTorch (CPU or NVIDIA
 CUDA 12.4) inference environment directly from official upstream repositories:
 
@@ -10,11 +10,16 @@ CUDA 12.4) inference environment directly from official upstream repositories:
   • PyTorch Official CUDA:  https://download.pytorch.org/whl/cu124
   • PyTorch Official CPU:   https://download.pytorch.org/whl/cpu
   • PyPI Official:          https://pypi.org/simple
+
+Features direct resumable HTTP Range streaming for the multi-GB PyTorch wheel
+with sub-second MB/s & percentage progress callbacks so the UI never freezes.
 """
 import os
 import re
 import subprocess
 import sys
+import time
+import urllib.parse
 import zipfile
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -61,9 +66,21 @@ def _creation_flags() -> int:
     return subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
+def normalize_runtime_dir(path: str) -> str:
+    """If the user selects a bare drive root like 'Z:/' or 'D:\\', place the
+    runtime inside 'Z:\\Picture2SVG_Runtime' unless python.exe is already at the root."""
+    if not path:
+        return path
+    p = os.path.abspath(path.strip())
+    drive, tail = os.path.splitdrive(p)
+    if drive and tail in ("\\", "/"):
+        if not os.path.isfile(os.path.join(p, "python.exe")):
+            return os.path.join(drive + os.sep, "Picture2SVG_Runtime")
+    return p
+
+
 def detect_host_gpu() -> Dict[str, object]:
     """Detect NVIDIA / AMD / Intel GPU on the host PC without importing torch."""
-    # 1. Try nvidia-smi first
     try:
         r = subprocess.run(
             ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
@@ -85,7 +102,6 @@ def detect_host_gpu() -> Dict[str, object]:
     except Exception:
         pass
 
-    # 2. Fallback to PowerShell Win32_VideoController on Windows
     gpu_names: List[str] = []
     if os.name == "nt":
         try:
@@ -103,7 +119,7 @@ def detect_host_gpu() -> Dict[str, object]:
             pass
 
     for g in gpu_names:
-        if "NVIDIA" in g.upper() or "GEFORCE" in g.upper() or "RTX" in g.upper() or "QUADRO" in g.upper():
+        if any(k in g.upper() for k in ("NVIDIA", "GEFORCE", "RTX", "GTX", "QUADRO", "TESLA")):
             return {
                 "has_nvidia": True,
                 "gpu_name": g,
@@ -122,41 +138,26 @@ def detect_host_gpu() -> Dict[str, object]:
 
 
 def resolve_python_exe(runtime_dir: str) -> Optional[str]:
-    """Find python.exe inside a runtime folder (supports embeddable root, venv Scripts/, or direct path)."""
+    """Find python.exe inside a runtime folder (supports embeddable root, venv Scripts/, or drive root sub-folder)."""
     if not runtime_dir:
         return None
-    runtime_dir = os.path.abspath(runtime_dir)
-    if os.path.isfile(runtime_dir) and runtime_dir.lower().endswith("python.exe"):
-        return runtime_dir
-    candidates = [
-        os.path.join(runtime_dir, "python.exe"),
-        os.path.join(runtime_dir, "Scripts", "python.exe"),
-        os.path.join(runtime_dir, "bin", "python"),
-    ]
-    for c in candidates:
-        if os.path.isfile(c):
-            return c
+    for base in (os.path.abspath(runtime_dir), normalize_runtime_dir(runtime_dir)):
+        if os.path.isfile(base) and base.lower().endswith("python.exe"):
+            return base
+        for c in (
+            os.path.join(base, "python.exe"),
+            os.path.join(base, "Scripts", "python.exe"),
+            os.path.join(base, "bin", "python"),
+        ):
+            if os.path.isfile(c):
+                return c
     return None
 
 
 def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
-    """Validate whether runtime_dir contains a ready Python environment with torch & transformers.
-
-    Returns:
-      {
-        "ok": bool,
-        "python_exe": str or None,
-        "torch_version": str,
-        "cuda_built": str,
-        "cuda_available": bool,
-        "gpu_name": str,
-        "missing": list[str],
-        "summary": str,
-      }
-    """
+    """Validate whether runtime_dir contains a ready Python environment with torch & transformers."""
     py = resolve_python_exe(runtime_dir)
     if not py:
-        # Also check if we are running from source inside a valid dev venv
         if not getattr(sys, "frozen", False) and os.path.isfile(sys.executable):
             dev_dir = os.path.dirname(os.path.dirname(sys.executable))
             if os.path.abspath(runtime_dir) == os.path.abspath(dev_dir):
@@ -254,6 +255,22 @@ def validate_runtime_dir(runtime_dir: str) -> Dict[str, object]:
     }
 
 
+def _resolve_pytorch_wheel_url(index_base: str, pkg: str, ver: str) -> Optional[str]:
+    """Resolve the exact official cp312-win_amd64 wheel URL from download.pytorch.org."""
+    try:
+        idx_url = f"{index_base.rstrip('/')}/{pkg}/"
+        r = requests.get(idx_url, timeout=15)
+        r.raise_for_status()
+        v_esc = re.escape(ver).replace(r"\+", r"(?:\+|%2B)")
+        pat = rf'href=["\']([^"\']*{pkg}-{v_esc}-cp312-cp312-win_amd64\.whl[^"\']*)["\']'
+        m = re.search(pat, r.text, re.I)
+        if m:
+            return urllib.parse.urljoin(idx_url, m.group(1)).split("#")[0]
+    except Exception:
+        pass
+    return None
+
+
 class RuntimeInstaller:
     """Downloads official Python 3.12 Embeddable + pip + official PyTorch (CPU or CUDA 12.4) & HF packages."""
 
@@ -266,7 +283,7 @@ class RuntimeInstaller:
         on_progress: Optional[Callable[[int, str], None]] = None,
         should_cancel: Optional[Callable[[], bool]] = None,
     ):
-        self.runtime_dir = os.path.abspath(runtime_dir)
+        self.runtime_dir = normalize_runtime_dir(runtime_dir)
         self.profile = profile if profile in ("cpu", "cuda124") else "cpu"
         self.use_pypi_mirror = use_pypi_mirror
         self.on_log = on_log or (lambda s: None)
@@ -288,24 +305,67 @@ class RuntimeInstaller:
         self.on_progress(pct, msg)
         self.on_log(f"[{pct}%] {msg}")
 
-    def _download_file(self, url: str, dest: str, label: str, pct_start: int, pct_end: int) -> bool:
+    def _download_file(self, url: str, dest: str, label: str, pct_start: int, pct_end: int,
+                       resumable: bool = True) -> bool:
+        """Stream download with HTTP Range resume, sub-second progress bar updates & periodic log lines."""
+        part_path = dest + ".part" if resumable else dest
+        if os.path.exists(dest) and os.path.getsize(dest) > 1024:
+            self.on_progress(pct_end, f"{label}: cached ({os.path.getsize(dest)/1e6:.1f} MB)")
+            return True
+
         self._log(f"GET {url}")
-        with requests.get(url, stream=True, timeout=(20, 90)) as r:
-            r.raise_for_status()
-            total = int(r.headers.get("Content-Length", 0) or 0)
-            done = 0
-            with open(dest, "wb") as f:
-                for chunk in r.iter_content(chunk_size=1 << 18):
-                    if self.should_cancel():
-                        return False
-                    f.write(chunk)
-                    done += len(chunk)
-                    if total > 0:
-                        pct = pct_start + int((pct_end - pct_start) * done / total)
-                        self.on_progress(
-                            pct, f"{label}: {done / 1e6:.1f} / {total / 1e6:.1f} MB"
-                        )
-        return True
+        for attempt in range(15):
+            if self.should_cancel():
+                return False
+            try:
+                have = os.path.getsize(part_path) if (resumable and os.path.exists(part_path)) else 0
+                headers = {"User-Agent": "Picture2SVG-OfficialRuntimeInstaller/1.0"}
+                mode = "wb"
+                if have > 0:
+                    headers["Range"] = f"bytes={have}-"
+                    mode = "ab"
+                with requests.get(url, headers=headers, stream=True, timeout=(20, 90)) as r:
+                    if have > 0 and r.status_code == 200:
+                        have, mode = 0, "wb"
+                    r.raise_for_status()
+                    clen = int(r.headers.get("Content-Length", 0) or 0)
+                    total = (have + clen) if clen > 0 else 0
+                    done = have
+                    t0 = time.time()
+                    last_ui = 0.0
+                    last_log = time.time()
+                    with open(part_path, mode) as f:
+                        for chunk in r.iter_content(chunk_size=1 << 19):  # 512 KB chunks
+                            if self.should_cancel():
+                                return False
+                            if not chunk:
+                                continue
+                            f.write(chunk)
+                            done += len(chunk)
+                            now = time.time()
+                            if now - last_ui >= 0.2:
+                                last_ui = now
+                                dt = max(now - t0, 0.05)
+                                spd = (done - have) / dt / 1e6
+                                if total > 0:
+                                    pct = pct_start + int((pct_end - pct_start) * min(1.0, done / total))
+                                    status = f"{label}: {done / 1e6:.1f} / {total / 1e6:.1f} MB ({spd:.1f} MB/s)"
+                                else:
+                                    pct = pct_start
+                                    status = f"{label}: {done / 1e6:.1f} MB ({spd:.1f} MB/s)"
+                                self.on_progress(pct, status)
+                                if now - last_log >= 2.5:
+                                    last_log = now
+                                    self._log(f"  ↳ [{pct}%] {status}")
+                if total == 0 or os.path.getsize(part_path) >= total:
+                    if part_path != dest:
+                        os.replace(part_path, dest)
+                    self.on_progress(pct_end, f"{label}: {os.path.getsize(dest)/1e6:.1f} MB complete")
+                    return True
+            except Exception as e:
+                self._log(f"Download retry ({attempt + 1}): {e}")
+                time.sleep(min(2 + attempt, 10))
+        return False
 
     def _enable_site_packages(self):
         """Enable `import site` in python312._pth so pip and installed packages work."""
@@ -321,35 +381,56 @@ class RuntimeInstaller:
                 self._log(f"Enabled site-packages in {fname}")
 
     def _run_cmd_stream(self, cmd: List[str], pct_start: int, pct_end: int, stage_title: str) -> bool:
+        """Run a subprocess reading raw bytes split on BOTH \\r and \\n so pip progress bars never stall."""
         self._log("EXEC: " + " ".join(cmd))
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUNBUFFERED"] = "1"
         env["PIP_DISABLE_PIP_VERSION_CHECK"] = "1"
         self._proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
             cwd=self.runtime_dir,
             env=env,
             creationflags=_creation_flags(),
         )
         step = 0
+        buf = bytearray()
+        last_cr_emit = 0.0
         assert self._proc.stdout is not None
-        for line in self._proc.stdout:
+        while True:
             if self.should_cancel():
                 self.cancel()
                 return False
-            ln = line.strip()
-            if not ln:
-                continue
-            self._log(ln)
-            if any(k in ln for k in ("Collecting", "Downloading", "Installing", "Successfully")):
-                step = min(step + 1, 25)
-                pct = pct_start + int((pct_end - pct_start) * step / 26)
-                self.on_progress(pct, f"{stage_title}: {ln[:68]}")
+            ch = self._proc.stdout.read(1)
+            if not ch:
+                break
+            if ch in (b"\n", b"\r"):
+                if not buf:
+                    continue
+                ln = buf.decode("utf-8", "replace").strip()
+                buf.clear()
+                if not ln:
+                    continue
+                now = time.time()
+                if ch == b"\r":
+                    # Throttle rapid carriage-return progress lines to 4 Hz
+                    if now - last_cr_emit < 0.25:
+                        continue
+                    last_cr_emit = now
+                    self.on_progress(
+                        pct_start + int((pct_end - pct_start) * min(step, 25) / 26),
+                        f"{stage_title}: {ln[:72]}"
+                    )
+                else:
+                    self._log(ln)
+                    if any(k in ln for k in ("Collecting", "Downloading", "Installing", "Unpacking", "Successfully")):
+                        step = min(step + 1, 25)
+                        pct = pct_start + int((pct_end - pct_start) * step / 26)
+                        self.on_progress(pct, f"{stage_title}: {ln[:72]}")
+            else:
+                buf.extend(ch)
         ret = self._proc.wait()
         self._proc = None
         if ret != 0:
@@ -360,15 +441,16 @@ class RuntimeInstaller:
     def run(self) -> Tuple[bool, str]:
         try:
             os.makedirs(self.runtime_dir, exist_ok=True)
+            self._log(f"Target runtime directory: {self.runtime_dir}")
             py_exe = resolve_python_exe(self.runtime_dir)
 
             # Step 1: Bootstrap official Python 3.12 Embeddable if not present
             if not py_exe:
                 self._prog(2, "Downloading official Python 3.12.9 runtime from python.org…")
                 zip_path = os.path.join(self.runtime_dir, "python-embed.zip")
-                if not self._download_file(PYTHON_EMBED_URL, zip_path, "Python 3.12.9", 2, 12):
+                if not self._download_file(PYTHON_EMBED_URL, zip_path, "Python 3.12.9", 2, 10):
                     return False, "Cancelled"
-                self._prog(13, "Extracting Python 3.12.9 runtime…")
+                self._prog(11, "Extracting Python 3.12.9 runtime…")
                 with zipfile.ZipFile(zip_path, "r") as zf:
                     zf.extractall(self.runtime_dir)
                 try:
@@ -381,7 +463,7 @@ class RuntimeInstaller:
                     return False, "python.exe not found after extraction"
             else:
                 self._enable_site_packages()
-                self._prog(12, f"Found existing Python executable: {py_exe}")
+                self._prog(10, f"Using Python executable: {py_exe}")
 
             # Step 2: Bootstrap official pip if not present
             r_pip = subprocess.run(
@@ -389,46 +471,81 @@ class RuntimeInstaller:
                 capture_output=True, text=True, creationflags=_creation_flags()
             )
             if r_pip.returncode != 0:
-                self._prog(15, "Downloading official get-pip.py from bootstrap.pypa.io…")
+                self._prog(12, "Downloading official get-pip.py from bootstrap.pypa.io…")
                 get_pip_path = os.path.join(self.runtime_dir, "get-pip.py")
-                if not self._download_file(GET_PIP_URL, get_pip_path, "get-pip.py", 15, 20):
+                if not self._download_file(GET_PIP_URL, get_pip_path, "get-pip.py", 12, 16):
                     return False, "Cancelled"
-                if not self._run_cmd_stream([py_exe, get_pip_path, "--no-warn-script-location"], 20, 28, "Bootstrapping pip"):
+                if not self._run_cmd_stream([py_exe, get_pip_path, "--no-warn-script-location"], 16, 22, "Bootstrapping pip"):
                     return False, "Failed to bootstrap pip"
                 try:
                     os.remove(get_pip_path)
                 except Exception:
                     pass
 
-            # Step 3: Install PyTorch from official download.pytorch.org repository
+            # Step 3: Download official PyTorch & Torchvision wheels directly with real-time MB/s progress
             if self.profile == "cuda124":
                 torch_idx = PYTORCH_CUDA124_INDEX
-                torch_pkgs = ["torch==2.6.0+cu124", "torchvision==0.21.0+cu124"]
-                title = "Installing Official PyTorch 2.6.0 (NVIDIA CUDA 12.4)"
+                torch_ver = "2.6.0+cu124"
+                tv_ver = "0.21.0+cu124"
+                title = "Official PyTorch 2.6.0 (NVIDIA CUDA 12.4)"
             else:
                 torch_idx = PYTORCH_CPU_INDEX
-                torch_pkgs = ["torch==2.6.0+cpu", "torchvision==0.21.0+cpu"]
-                title = "Installing Official PyTorch 2.6.0 (CPU)"
+                torch_ver = "2.6.0+cpu"
+                tv_ver = "0.21.0+cpu"
+                title = "Official PyTorch 2.6.0 (CPU)"
 
             pypi_idx = PYPI_MIRROR_INDEX if self.use_pypi_mirror else PYPI_OFFICIAL_INDEX
-            self._prog(30, f"{title} from {torch_idx}…")
-            torch_cmd = [
-                py_exe, "-m", "pip", "install",
-                "--no-warn-script-location",
-                "--index-url", torch_idx,
-                "--extra-index-url", pypi_idx,
-            ] + torch_pkgs
-            if not self._run_cmd_stream(torch_cmd, 30, 72, title):
-                return False, f"Failed during {title}"
+            wheel_dir = os.path.join(self.runtime_dir, "wheel_cache")
+            os.makedirs(wheel_dir, exist_ok=True)
+
+            local_wheels: List[str] = []
+            for pkg_name, pkg_ver, p0, p1 in [
+                ("torch", torch_ver, 23, 60),
+                ("torchvision", tv_ver, 60, 64),
+            ]:
+                w_url = _resolve_pytorch_wheel_url(torch_idx, pkg_name, pkg_ver)
+                if w_url:
+                    fname = urllib.parse.unquote(os.path.basename(urllib.parse.urlparse(w_url).path))
+                    dest_whl = os.path.join(wheel_dir, fname)
+                    if not self._download_file(w_url, dest_whl, f"Downloading {fname}", p0, p1, resumable=True):
+                        return False, f"Cancelled or failed downloading {fname}"
+                    local_wheels.append(dest_whl)
+
+            self._prog(65, f"Installing {title}…")
+            if local_wheels:
+                torch_cmd = [
+                    py_exe, "-m", "pip", "install",
+                    "--no-warn-script-location",
+                    "--index-url", pypi_idx,
+                    "--extra-index-url", torch_idx,
+                ] + local_wheels
+            else:
+                torch_cmd = [
+                    py_exe, "-m", "pip", "install",
+                    "--no-warn-script-location",
+                    "--index-url", torch_idx,
+                    "--extra-index-url", pypi_idx,
+                    f"torch=={torch_ver}",
+                    f"torchvision=={tv_ver}",
+                ]
+            if not self._run_cmd_stream(torch_cmd, 65, 76, f"Installing {title}"):
+                return False, f"Failed installing {title}"
+
+            # Clean wheel cache after successful torch install to save disk space
+            for w in local_wheels:
+                try:
+                    os.remove(w)
+                except Exception:
+                    pass
 
             # Step 4: Install official Transformers & Unlimited-SVG runtime packages
-            self._prog(74, f"Installing official Transformers & SVG packages from {pypi_idx}…")
+            self._prog(77, f"Installing official Transformers & SVG packages from {pypi_idx}…")
             core_cmd = [
                 py_exe, "-m", "pip", "install",
                 "--no-warn-script-location",
                 "--index-url", pypi_idx,
             ] + CORE_PACKAGES
-            if not self._run_cmd_stream(core_cmd, 74, 96, "Installing Transformers & dependencies"):
+            if not self._run_cmd_stream(core_cmd, 77, 96, "Installing Transformers & dependencies"):
                 return False, "Failed installing Transformers dependencies"
 
             # Step 5: Verify environment

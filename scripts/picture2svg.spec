@@ -16,6 +16,7 @@ hidden = [
     "requests",
     "picture2svg.i18n",
     "picture2svg.ui.icons",
+    "picture2svg.ui.download_bus",
     "picture2svg.core.env_manager",
     "picture2svg.core.hw_probe",
 ]
