@@ -3,25 +3,57 @@
 # Model weights are NEVER bundled — fetched by the user at runtime.
 
 import sys
-from PyInstaller.utils.hooks import collect_submodules, collect_data_files
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_submodules,
+    copy_metadata,
+)
+
+# Packages imported dynamically by Unlimited-SVG's trust_remote_code files
+# (modeling_unlimitedsvg.py, deepencoder.py, modeling_deepseekv2.py) and by
+# our runtime exporters.
+DYNAMIC_PKGS = [
+    "addict",
+    "easydict",
+    "einops",
+    "tqdm",
+    "accelerate",
+    "safetensors",
+    "tokenizers",
+    "huggingface_hub",
+    "transformers",
+    "torchvision",
+    "PIL",
+    "requests",
+    "pytoshop",
+    "packbits",
+    "six",
+]
 
 hidden = [
-    "safetensors",
     "safetensors.torch",
-    "packbits",
-    "pytoshop",
     "pytoshop.user",
     "pytoshop.user.nested_layers",
     "pytoshop.codecs",
-    "transformers",
-    "huggingface_hub",
-] + collect_submodules("transformers")
+]
+for _pkg in DYNAMIC_PKGS:
+    try:
+        hidden += collect_submodules(_pkg)
+    except Exception:
+        hidden.append(_pkg)
+
+datas = []
+for _pkg in DYNAMIC_PKGS:
+    try:
+        datas += copy_metadata(_pkg)
+    except Exception:
+        pass
 
 a = Analysis(
     ["..\\run.py"],
     pathex=[".."],
     binaries=[],
-    datas=[],
+    datas=datas,
     hiddenimports=hidden,
     hookspath=[],
     runtime_hooks=[],

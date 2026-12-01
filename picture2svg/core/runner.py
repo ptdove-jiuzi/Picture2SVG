@@ -36,6 +36,16 @@ from PIL import Image, ImageOps
 from torchvision import transforms
 from transformers import StoppingCriteria
 
+# Explicit imports required by Unlimited-SVG's dynamic remote code
+# (modeling_unlimitedsvg.py / deepencoder.py / modeling_deepseekv2.py) so that
+# frozen builds (PyInstaller) always bundle them.
+import addict  # noqa: F401
+import easydict  # noqa: F401
+import einops  # noqa: F401
+import tqdm  # noqa: F401
+import accelerate  # noqa: F401
+import requests  # noqa: F401
+
 IMAGE_TOKEN_ID = 128815
 BOS_ID = 0
 PATCH_SIZE = 16
