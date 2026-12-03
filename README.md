@@ -96,6 +96,105 @@ Nothing is bundled, nothing is silently installed system-wide: the runtime lives
 
 ---
 
+## 🖼 Real-world examples
+
+Every pair below is an **unedited field run** on a stock build — left half is the original raster, right half is the **actual exported SVG re-rendered as-is**. No retouching, no cherry-picking. Each caption links the raw `.svg` (20–50 KB!) so you can drop it straight into Illustrator / Inkscape / Photoshop and inspect the layers yourself — the dot-separated names are the model's own semantic layer groups.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Wild bird close-up** — Canon EOS-1D X Mark II · 5472×3648 → **8 layers**
+<sub>`body · neck-plumage · head-feathers · face · wing-base · flight-feather-coverts · foreground-leg`</sub>
+
+<img src="docs/examples/compare-bird-closeup.jpg" width="880" />
+
+[raw SVG · 36 KB](docs/examples/bird-closeup-all.svg) · [original](docs/examples/bird-closeup.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**Bird in bright foliage** — Canon EOS-1D X Mark II · 5472×3648 → **7 layers**
+<sub>`foliage · body · tail-wing · wing · head-and-neck-details · foreground`</sub>
+
+<img src="docs/examples/compare-bird-in-foliage.jpg" width="880" />
+
+[raw SVG · 28 KB](docs/examples/bird-in-foliage-all.svg) · [original](docs/examples/bird-in-foliage.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Golden retriever portrait** — 1536×1536 → **12 layers**
+<sub>`rear-coat-locks · head · ear-shading · forehead-and-cheek-fur · eyes · mouth · tongue · front-legs · outer-fur-details · coat-texture`</sub>
+
+<img src="docs/examples/compare-golden-retriever.jpg" width="880" />
+
+[raw SVG · 23 KB](docs/examples/golden-retriever-all.svg) · [original](docs/examples/golden-retriever.png)
+
+</td>
+<td width="50%" valign="top">
+
+**Perched bird — most granular photo run** — 2339×2339 → **14 layers**
+<sub>`distant-twigs · background-perch · bird-tail · bird-body · bird-folded-wing · bird-legs-and-feet · bird-head-and-neck · bird-beak · bird-eye · perching-branch · foreground-tail-branch`</sub>
+
+<img src="docs/examples/compare-perched-bird.jpg" width="880" />
+
+[raw SVG · 28 KB](docs/examples/perched-bird-all.svg) · [original](docs/examples/perched-bird.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Modern glass tower** — noise-reduced shot · 5472×3648 → **7 layers**
+<sub>`distant-construction · rear-building · main-tower · facade-reflections · roof-and-roof-trim · foreground-dome`</sub>
+
+<img src="docs/examples/compare-glass-tower.jpg" width="880" />
+
+[raw SVG · 21 KB](docs/examples/glass-tower-all.svg) · [original](docs/examples/glass-tower.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**AI-generated park bench** — MiniMax H3 t2i · 2496×1664 → **14 layers**
+<sub>`distant-buildings · distant-woodland · tree-trunks · overhead-foliage · distant-people · litter-bin · bench-frame-rear · bench-seat · bench-back-slats · bench-arms · foreground-grasses · sunlit-details`</sub>
+
+<img src="docs/examples/compare-ai-park-bench.jpg" width="880" />
+
+[raw SVG · 34 KB](docs/examples/ai-park-bench-all.svg) · [original](docs/examples/ai-park-bench.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**AI-generated misty lake** — MiniMax H3 t2i · 5024×3360 → **7 layers**
+<sub>`lake-and-reflections · mountain-range · shoreline-and-distant-ripples · mist-and-water-highlights · midground-rocks · foreground-rocks`</sub>
+
+<img src="docs/examples/compare-ai-misty-lake.jpg" width="880" />
+
+[raw SVG · 49 KB](docs/examples/ai-misty-lake-selected.svg) · [second run · 45 KB](docs/examples/ai-misty-lake-selected-alt.svg) · [original](docs/examples/ai-misty-lake.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**Anime character, front view — deepest tree** — 1760×1344 → **22 layers**
+<sub>`sweeping-tail · back-hair · maid-headdress · side-bows · hair-ribbons · dress-body · sleeves · collar-bow · apron · shoes · skirt-ruffles · face · eyes-and-expression · hair-cap · temple-curls · forehead-ornament …`</sub>
+
+<img src="docs/examples/compare-anime-maid.jpg" width="880" />
+
+[raw SVG · 33 KB](docs/examples/anime-maid-all.svg) · [original](docs/examples/anime-maid.png)
+
+</td>
+</tr>
+</table>
+
+<sub>①②⑤ are real photographs (①② on a Canon EOS-1D X Mark II); ⑥⑦ are AI-generated stills and ⑧ an illustration — included to show how layering behaves on synthetic art. Raster files over 4 MB were recompressed for repo weight; the SVGs are byte-for-byte the app's exports.</sub>
+
+---
+
 ## ✨ Why this is different
 
 Most image→SVG tools give you **one flat path soup**. Picture2SVG gives you **a layered document you can actually edit** — because Unlimited-SVG redraws images stroke-by-stroke into *grouped, id-tagged* SVG elements, and this app turns every one of them into a real layer.

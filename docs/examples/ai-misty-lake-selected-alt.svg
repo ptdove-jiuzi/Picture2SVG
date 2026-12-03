@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" width="1024.00" height="684.84" viewBox="0.00 169.58 1024.00 684.84">
+  <ns0:defs id="001_defs_url_reflectionfade_">
+    <ns0:linearGradient id="sky" x1="0" y1="0" x2=".2" y2="1">
+      <ns0:stop stop-color="#7199bd" />
+      <ns0:stop offset=".57" stop-color="#a9c1cd" />
+      <ns0:stop offset="1" stop-color="#f4ecd2" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="dawn" cx=".2" cy=".9" r=".85">
+      <ns0:stop stop-color="#fff1ce" stop-opacity=".85" />
+      <ns0:stop offset=".48" stop-color="#e3e5db" stop-opacity=".25" />
+      <ns0:stop offset="1" stop-color="#e3e5db" stop-opacity="0" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="water" x1="0" y1="0" x2=".12" y2="1">
+      <ns0:stop stop-color="#7b9baa" />
+      <ns0:stop offset=".23" stop-color="#aac3d1" />
+      <ns0:stop offset=".55" stop-color="#c5d6df" />
+      <ns0:stop offset="1" stop-color="#5d83a5" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1">
+      <ns0:stop stop-color="#7b8997" />
+      <ns0:stop offset=".46" stop-color="#355775" />
+      <ns0:stop offset="1" stop-color="#0a4066" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="snow" x1="0" y1="0" x2=".8" y2="1">
+      <ns0:stop stop-color="#d5dce0" />
+      <ns0:stop offset=".5" stop-color="#b3c5d4" />
+      <ns0:stop offset="1" stop-color="#7695b2" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="sunrock" x1="0" y1="0" x2="1" y2=".3">
+      <ns0:stop stop-color="#ffdc57" />
+      <ns0:stop offset=".28" stop-color="#ffb94a" />
+      <ns0:stop offset=".5" stop-color="#d88b78" />
+      <ns0:stop offset="1" stop-color="#8c8b98" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="forest" x1="0" y1="0" x2="1" y2=".5">
+      <ns0:stop stop-color="#071c20" />
+      <ns0:stop offset=".55" stop-color="#1c3030" />
+      <ns0:stop offset="1" stop-color="#263e3e" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="stone" x1=".15" y1="0" x2=".6" y2="1">
+      <ns0:stop stop-color="#4a6470" />
+      <ns0:stop offset=".25" stop-color="#263f4b" />
+      <ns0:stop offset=".6" stop-color="#122b38" />
+      <ns0:stop offset="1" stop-color="#030f15" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="stoneFace" x1="0" y1="0" x2=".4" y2="1">
+      <ns0:stop stop-color="#3b5361" />
+      <ns0:stop offset="1" stop-color="#091820" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <ns0:stop stop-color="#dcecf0" stop-opacity="0" />
+      <ns0:stop offset=".38" stop-color="#dcecf0" stop-opacity=".32" />
+      <ns0:stop offset=".54" stop-color="#e4eff0" stop-opacity=".84" />
+      <ns0:stop offset=".7" stop-color="#dcebf0" stop-opacity=".53" />
+      <ns0:stop offset="1" stop-color="#c8dde6" stop-opacity="0" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="reflectionFade" x1="0" y1="0" x2="0" y2="1">
+      <ns0:stop stop-color="white" />
+      <ns0:stop offset=".56" stop-color="#d3d3d3" />
+      <ns0:stop offset="1" stop-color="#555" />
+    </ns0:linearGradient>
+    <ns0:mask id="reflectionMask">
+      <ns0:rect x="0" y="439" width="1024" height="160" fill="url(#reflectionFade)" />
+      <ns0:g stroke="#000" opacity=".5" stroke-width="2">
+        <ns0:path d="M0 471 1024 464M0 494 1024 501M0 524 1024 515M0 547 1024 562M0 577 1024 566M0 606 1024 618M0 635 1024 652M0 669 1024 660M0 697 1024 693M0 731 1024 740M0 765 1024 761M0 800 1024 807" />
+      </ns0:g>
+    </ns0:mask>
+    <ns0:g id="pine">
+      <ns0:path d="M14 171 16 176 15 177 18 181 16 181 20 186 17 185 21 191 18 190 23 195 19 194 26 201 22 200 27 206 23 204 29 212 24 210 30 217 25 215 32 223 24 221 30 227 19 225 16 228 16 238 13 238 13 227 8 228 1 231 7 224 0 226 7 218 1 221 7 213 2 215 8 207 3 209 9 202 5 203 11 196 7 198 12 190 9 192 13 185 10 186 14 179 12 180Z" fill="currentColor" />
+      <ns0:path d="M14 177 14 238" fill="none" stroke="#67706a" stroke-width="1" opacity=".65" />
+      <ns0:path d="M13 188 9 193M15 192 20 197M13 199 6 205M16 202 24 208M13 209 5 217M16 213 27 221M13 219 5 226M17 222 23 227" fill="none" stroke="#81947c" stroke-width="1" opacity=".27" />
+    </ns0:g>
+    <ns0:g id="spruce">
+      <ns0:path d="M11 171 14 180 12 179 16 186 13 185 18 193 14 191 21 201 16 199 22 207 18 206 25 214 19 211 27 221 20 219 27 228 15 225 13 229 13 239 10 239 10 229 6 228 0 230 5 223 1 224 7 216 2 217 7 209 3 210 8 202 5 203 9 194 6 196 10 187 8 188 11 180 9 181Z" fill="currentColor" />
+      <ns0:path d="M11 177 12 237M11 197 6 201M12 202 19 206M11 211 3 217M12 215 22 222" fill="none" stroke="#8a9a8b" stroke-width="1" opacity=".24" />
+    </ns0:g>
+    <ns0:g id="bough">
+      <ns0:path d="M0 171Q15 177 37 166" fill="none" stroke="#111c16" stroke-width="2" />
+      <ns0:g fill="#334c1d">
+        <ns0:path d="M6 173 1 167 3 165 8 169 6 163 10 162 12 168 16 165 18 167 15 173 10 176Z" />
+        <ns0:path d="M21 171 17 165 20 162 24 165 23 160 27 158 29 164 31 159 34 161 33 167 29 170Z" />
+        <ns0:path d="M33 167 34 161 38 158 40 162 44 161 46 165 42 169Z" />
+        <ns0:path d="M8 175 5 180 9 182 12 179 15 183 19 181 18 176 14 173Z" />
+        <ns0:path d="M23 172 20 177 23 180 27 178 29 182 33 178 31 172 27 169Z" />
+      </ns0:g>
+      <ns0:path d="M4 167 6 169M11 164 11 167M25 161 26 165M38 161 38 164M11 178 13 179M25 175 27 177" stroke="#8b9e35" stroke-width="2" stroke-linecap="round" />
+    </ns0:g>
+    <ns0:g id="rockA">
+      <ns0:path d="M0 227 6 214 17 203 31 191 46 186 61 177 78 174 96 177 109 175 123 184 136 188 145 200 151 216 153 225 143 239 132 247 108 254 77 257 46 251 23 245 7 237Z" fill="url(#stone)" />
+      <ns0:path d="M6 226 26 213 42 201 63 193 85 180 102 183 92 195 80 199 63 213 44 219 25 230 9 234Z" fill="#415762" />
+      <ns0:path d="M20 238 42 229 57 226 75 214 92 212 105 201 123 195 139 201 146 214 125 215 108 228 89 236 70 236 57 245 33 246Z" fill="#2d4653" />
+      <ns0:path d="M47 188 64 181 78 176 96 179 88 186 75 187 65 193 49 196 39 203Z" fill="#526772" />
+      <ns0:path d="M9 234 31 235 51 228 66 225 74 217 91 215 107 206 122 203 142 200M32 246 52 237 71 239 90 229 108 226 124 217 149 216M46 251 73 244 95 245 110 236 138 230" fill="none" stroke="#081a24" stroke-width="3" />
+      <ns0:path d="M17 219 31 213 42 205M39 226 56 218 67 216M61 202 76 197 87 188M91 188 104 185 118 189M91 221 103 214 114 212M70 243 81 240 91 241M116 236 127 229 141 227" fill="none" stroke="#7b939e" stroke-width="2" opacity=".65" />
+      <ns0:path d="M25 212 37 206 42 207 29 215ZM52 206 62 199 67 199 59 206ZM75 207 82 202 91 200 86 205ZM43 233 51 230 57 231 50 234ZM95 194 101 189 107 191 102 195ZM112 222 120 218 127 219 121 223ZM68 248 76 246 82 247 73 249Z" fill="#a0b7bf" opacity=".6" />
+      <ns0:path d="M4 229 12 226 18 229 16 233 10 234M32 239 38 236 44 237 41 241M107 244 117 238 123 238 118 245M126 206 133 203 137 207 132 210" fill="#66818d" />
+      <ns0:path d="M9 237 28 246 48 251M128 245 143 237 151 227" fill="none" stroke="#bccdd0" stroke-width="1" opacity=".5" />
+    </ns0:g>
+    <ns0:g id="rockB">
+      <ns0:path d="M0 221 11 204 28 195 46 181 67 174 87 171 104 175 117 184 127 198 135 219 132 231 118 240 91 247 62 245 33 240 10 234Z" fill="url(#stoneFace)" />
+      <ns0:path d="M5 219 28 207 35 199 51 198 67 189 84 186 97 176 113 185 106 195 93 201 78 202 60 213 36 217 26 226Z" fill="#3d5663" />
+      <ns0:path d="M45 182 69 176 87 173 99 177 88 183 70 184 54 192 37 196Z" fill="#637681" opacity=".8" />
+      <ns0:path d="M11 233 35 224 50 223 69 215 92 210 104 201 120 199 129 216 114 219 101 225 85 228 69 236 42 238Z" fill="#213b49" />
+      <ns0:path d="M33 205 48 201 56 194M43 220 59 212 71 211 84 203M68 228 81 221 92 220M93 189 102 184 111 187M111 231 120 223 129 222" fill="none" stroke="#07151c" stroke-width="3" />
+      <ns0:path d="M18 213 29 208 37 208M53 201 62 197 71 195M43 231 56 227 64 224M77 213 90 208 97 206M101 192 107 188 115 191M90 236 105 230 113 229" stroke="#829ca6" stroke-width="2" fill="none" opacity=".65" />
+      <ns0:path d="M24 206 29 202 35 203 32 207 27 209M50 188 58 184 63 186 60 190M63 209 72 205 76 208 73 212M39 231 46 229 50 231 43 234M106 201 111 197 115 199 112 203M118 217 123 215 126 218 120 220" fill="#9fc3c9" opacity=".68" />
+    </ns0:g>
+    <ns0:g id="rockC">
+      <ns0:path d="M1 214 9 197 23 187 39 180 58 176 77 172 95 176 112 181 127 190 142 205 150 219 143 230 126 240 103 247 77 250 51 247 28 241 9 231Z" fill="url(#stone)" />
+      <ns0:path d="M4 213 23 199 39 195 57 186 75 182 93 178 109 184 120 193 100 195 84 202 67 202 49 212 28 217 15 221Z" fill="#49636f" />
+      <ns0:path d="M27 229 45 218 65 214 78 206 98 205 117 196 132 202 141 215 127 220 106 222 92 229 69 232 53 238Z" fill="#2e4856" />
+      <ns0:path d="M17 226 35 221 52 215 66 215 80 207 95 208 109 199 124 198M35 239 56 229 74 227 87 219 102 218 119 211 138 209M53 246 74 239 93 237 110 228 134 223" fill="none" stroke="#091b25" stroke-width="3" />
+      <ns0:path d="M13 207 27 199 35 198M38 201 49 195 57 194M60 190 73 185 83 185M86 192 98 187 106 188M56 223 68 218 77 218M99 210 109 205 117 205M100 239 112 233 121 232M24 231 35 227" fill="none" stroke="#8babb8" stroke-width="2" opacity=".7" />
+      <ns0:path d="M23 210 30 203 34 204 32 209 27 212ZM37 195 45 191 50 193 46 197ZM68 198 74 193 79 195 76 200ZM86 184 93 180 99 183 96 186ZM81 229 89 225 94 226 90 231 84 232ZM112 217 118 213 125 215 120 219ZM43 233 48 229 53 231 50 235ZM126 203 132 201 136 205 132 208Z" fill="#a4c2ca" opacity=".65" />
+      <ns0:path d="M8 227 19 235 42 240 60 245M108 245 128 238 143 228" fill="none" stroke="#b3c5c9" stroke-width="1" opacity=".65" />
+    </ns0:g>
+  </ns0:defs>
+  <ns0:g id="background">
+    <ns0:rect width="1024" height="683" fill="url(#sky)" y="171" />
+    <ns0:rect width="1024" height="293" fill="url(#dawn)" y="171" />
+  </ns0:g>
+  <ns0:g id="mountains">
+    <ns0:path d="M0 342 63 308 102 300 139 291 167 284 185 293 204 308 220 319 249 323 278 326 307 327 327 322 339 324 357 330 369 335 384 329 395 327 404 333 414 322 421 322 433 331 450 331 461 326 473 314 481 301 489 295 496 295 503 298 513 285 524 271 542 273 550 268 560 265 565 266 570 277 577 279 583 287 591 297 601 301 609 297 616 300 627 310 636 306 642 307 651 319 661 315 673 305 681 313 692 317 701 310 709 309 714 313 723 309 730 314 735 309 747 319 759 326 772 331 798 337 832 346 864 348 895 359 947 360 1024 376V454H0Z" fill="url(#mountain)" />
+    <ns0:path d="M365 335 381 330 391 326 397 327 404 334 414 323 421 323 432 330 440 333 427 339 416 341 406 337 398 341 388 337 375 342Z" fill="#d4b2aa" />
+    <ns0:path d="M383 333 391 328 396 332 402 333 400 338 393 335 389 336M414 326 420 325 426 330 421 329 416 333" fill="none" stroke="#fff0d7" stroke-width="2" />
+    <ns0:path d="M449 335 464 326 474 312 483 298 489 295 496 297 503 302 513 286 524 272 534 273 541 271 550 270 543 282 538 292 528 303 522 315 510 323 501 326 497 335 483 334 475 329 465 333Z" fill="url(#sunrock)" />
+    <ns0:path d="M503 299 514 285 523 272 532 274 540 271 547 270 541 276 531 279 525 286 519 290 515 298 507 303Z" fill="#ffd15a" />
+    <ns0:path d="M469 321 477 311 479 306 483 302 481 310 476 322 474 329 469 330M487 298 485 308 489 305 492 301 495 302 491 312 487 316 485 323 492 319 496 311 501 310 501 302" fill="none" stroke="#985f52" stroke-width="2" />
+    <ns0:path d="M494 325 500 316 506 309 510 299 519 296 523 287 530 284 535 276 547 273 552 268 561 265 565 267 570 277 577 279 582 286 591 299 600 301 609 297 616 301 627 311 635 307 642 307 650 318 662 315 673 305 681 313 693 319 700 311 709 309 715 314 722 311 730 315 735 311 747 320 759 326 772 331 760 341 749 349 738 347 729 354 712 347 699 355 689 350 678 343 668 348 655 335 644 337 633 328 624 335 609 327 599 337 588 329 575 337 562 329 548 338 534 333 524 341 512 335 505 338Z" fill="url(#snow)" />
+    <ns0:path d="M551 269 561 266 565 269 569 279 561 283 556 280 551 284 546 282 550 277ZM575 281 581 288 578 293 573 291 573 287 568 286ZM561 292 568 290 574 296 570 300 563 297 557 303 553 299 556 295ZM530 301 536 293 543 289 540 296 543 302 537 305 536 311 528 313 525 310ZM545 313 550 306 556 304 560 309 557 315 553 318 549 325 543 321ZM578 308 582 301 588 303 593 309 589 312 585 310 581 317 576 316ZM606 307 612 302 619 309 620 314 615 311 609 316 604 315ZM637 311 643 311 647 319 642 322 637 319 632 321ZM673 312 678 315 682 321 675 323 670 320 666 325 663 322ZM701 316 705 311 710 312 709 318 715 321 711 325 705 321 699 324ZM732 317 737 315 742 322 750 327 745 329 737 326 729 327Z" fill="#4f6278" opacity=".8" />
+    <ns0:path d="M497 328 503 321 507 323 510 317 515 318 517 311 523 313 524 319 531 317 533 322 539 321 541 325 546 324 550 329 556 323 561 326 565 321 572 324 575 320 579 324 585 320 589 324 595 320 599 327 603 323 608 327 613 322 618 328 623 326 628 331 633 328 639 334 644 332 649 337 655 335 661 342 667 339 674 344 679 340 685 345 691 344 695 350 703 345 710 349 716 345 724 350 730 345 736 349 743 346 749 350 759 342 757 355 745 360 736 356 725 360 713 355 700 362 691 357 680 361 671 353 660 357 649 349 641 353 632 344 623 351 613 344 604 351 595 344 585 350 575 343 566 347 557 342 547 350 537 345 530 351 520 343 511 348 507 339 499 341Z" fill="#385773" />
+    <ns0:g fill="#d4e0e6">
+      <ns0:path d="M509 321 512 319 516 325 520 325 524 331 520 334 516 329 511 329ZM530 329 534 325 537 328 535 332 539 335 534 336ZM543 331 547 329 550 333 549 337 545 335ZM564 331 567 328 571 331 569 334ZM578 332 582 329 585 333 583 336ZM599 332 603 329 606 333 602 336ZM617 331 621 329 625 333 623 337 618 335ZM645 339 649 338 652 343 648 344ZM672 345 674 342 678 346 677 349ZM699 351 703 348 706 352 703 355ZM724 351 728 350 729 354 725 357ZM744 352 748 348 751 352 747 355Z" />
+      <ns0:path d="M508 340 514 342 516 347 513 346ZM526 340 529 342 528 349 525 345ZM560 345 564 343 567 347 563 350ZM591 343 593 344 593 351 589 348ZM626 346 630 347 633 352 629 351ZM667 355 671 355 673 359 669 359Z" />
+    </ns0:g>
+    <ns0:path d="M300 335 323 340 342 349 366 354 385 346 406 348 424 343 440 344 461 332 480 328 497 333 514 349 531 357 551 358 567 352 589 356 606 355 624 364 644 359 664 371 682 368 703 371 721 363 739 369 761 358 785 354 811 361 840 362 871 371 905 376V448H263Z" fill="#0f456c" />
+    <ns0:path d="M371 349 391 346 408 352 420 346 437 347 450 340 460 335 472 336 459 345 449 354 433 356 419 366 407 367 396 378 380 382 365 375Z" fill="#1c5275" />
+    <ns0:path d="M480 337 487 343 493 357 505 367 513 374 500 369 489 361 484 349ZM551 360 565 364 576 359 584 365 570 371 560 367ZM614 364 629 370 640 365 651 372 643 379 630 377ZM709 371 720 367 729 375 741 376 744 387 730 384 723 378Z" fill="#3c6380" opacity=".5" />
+    <ns0:path d="M0 370 66 334 107 316 143 319 169 327 187 336 214 349 237 357 261 355 280 367 305 371 332 380 355 388 383 393 408 398 431 405 457 408 481 408 504 415 531 414 561 420 589 423 615 420 638 418 662 408 684 401 708 389 733 376 754 362 772 345 789 317 805 299 821 281 842 273 862 267 883 258 907 249 929 247 948 237 972 223 995 202 1024 186V462H0Z" fill="#163a4d" />
+    <ns0:path d="M748 385 776 349 792 320 806 305 819 289 835 282 854 275 882 264 906 255 932 252 955 239 971 227 991 214 1005 201 1024 192V450L777 442Z" fill="#214650" />
+    <ns0:path d="M0 404 76 363 138 350 198 367 255 381 293 396 341 409 401 416 442 423 492 423 553 431 605 433 656 425 696 414 729 401 762 389 798 365 826 348 860 328 895 315 927 293 962 263 995 245 1024 233V463H0Z" fill="url(#forest)" />
+  </ns0:g>
+  <ns0:g id="distant-conifers" color="#102f34">
+    <ns0:use href="#pine" transform="translate(298 217) scale(.25 .78)" />
+    <ns0:use href="#pine" transform="translate(305 218) scale(.32 .8)" />
+    <ns0:use href="#spruce" transform="translate(312 205) scale(.35 .87)" />
+    <ns0:use href="#pine" transform="translate(319 204) scale(.36 .87)" />
+    <ns0:use href="#spruce" transform="translate(327 190) scale(.43 .96)" />
+    <ns0:use href="#pine" transform="translate(337 199) scale(.4 .92)" />
+    <ns0:use href="#spruce" transform="translate(347 171) scale(.36 1.07)" />
+    <ns0:use href="#pine" transform="translate(358 184) scale(.48 1)" />
+    <ns0:use href="#spruce" transform="translate(371 161) scale(.46 1.13)" />
+    <ns0:use href="#pine" transform="translate(383 177) scale(.48 1.03)" />
+    <ns0:use href="#spruce" transform="translate(393 145) scale(.54 1.19)" />
+    <ns0:use href="#pine" transform="translate(406 181) scale(.48 1.02)" />
+    <ns0:use href="#spruce" transform="translate(416 234) scale(.43 .81)" />
+    <ns0:use href="#spruce" transform="translate(428 184) scale(.5 1.02)" />
+    <ns0:use href="#pine" transform="translate(438 162) scale(.6 1.12)" />
+    <ns0:use href="#spruce" transform="translate(453 136) scale(.54 1.26)" />
+    <ns0:use href="#pine" transform="translate(463 217) scale(.46 .89)" />
+    <ns0:use href="#spruce" transform="translate(476 280) scale(.42 .63)" />
+    <ns0:use href="#pine" transform="translate(487 275) scale(.44 .66)" />
+    <ns0:use href="#spruce" transform="translate(496 284) scale(.38 .62)" />
+    <ns0:use href="#pine" transform="translate(507 250) scale(.45 .79)" />
+    <ns0:use href="#spruce" transform="translate(515 271) scale(.38 .7)" />
+    <ns0:use href="#pine" transform="translate(527 292) scale(.36 .6)" />
+    <ns0:use href="#spruce" transform="translate(538 246) scale(.43 .82)" />
+    <ns0:use href="#pine" transform="translate(550 281) scale(.4 .66)" />
+    <ns0:use href="#spruce" transform="translate(562 268) scale(.45 .73)" />
+    <ns0:use href="#pine" transform="translate(579 271) scale(.42 .72)" />
+    <ns0:use href="#pine" transform="translate(592 303) scale(.4 .57)" />
+    <ns0:use href="#spruce" transform="translate(602 268) scale(.44 .75)" />
+    <ns0:use href="#pine" transform="translate(617 301) scale(.38 .6)" />
+    <ns0:use href="#spruce" transform="translate(628 275) scale(.4 .71)" />
+    <ns0:use href="#pine" transform="translate(639 267) scale(.45 .74)" />
+    <ns0:use href="#spruce" transform="translate(653 233) scale(.5 .89)" />
+    <ns0:use href="#pine" transform="translate(665 257) scale(.43 .78)" />
+    <ns0:use href="#pine" transform="translate(679 201) scale(.56 1.02)" />
+    <ns0:use href="#spruce" opacity=".65" transform="translate(697 129) scale(.6 1.32)" />
+    <ns0:use href="#pine" transform="translate(713 191) scale(.55 1.04)" />
+    <ns0:use href="#pine" transform="translate(727 131) scale(.65 1.3)" />
+    <ns0:use href="#spruce" transform="translate(745 125) scale(.6 1.34)" />
+    <ns0:use href="#pine" transform="translate(759 82) scale(.7 1.51)" />
+    <ns0:use href="#spruce" transform="translate(771 17) scale(.63 1.77)" />
+    <ns0:use href="#pine" transform="translate(777 35) scale(.55 1.62)" />
+  </ns0:g>
+  <ns0:g id="woodland">
+    <ns0:path d="M0 171H14L19 210 28 221 32 248 46 262 55 280 71 279 79 294 95 292 108 309 123 309 133 304 146 311 158 325 173 325 182 339 195 343 207 352 219 347 232 357 243 355 256 367 272 363 282 379 298 377 313 390 325 390 340 403 354 403 365 414 377 415 391 426 406 428 420 431 0 459Z" fill="url(#forest)" />
+    <ns0:path d="M1024 171 1009 179 1004 195 990 196 983 214 970 214 962 231 949 229 940 242 928 242 918 257 907 253 896 269 883 266 874 284 864 281 852 298 840 300 830 318 818 317 809 335 799 333 788 351 776 352 765 365 756 365 746 379 735 379 725 395 713 395 702 408 688 416 677 426 670 434 1024 454Z" fill="#102c2c" />
+    <ns0:g color="#0a201f">
+      <ns0:use href="#pine" transform="translate(-12 -307) scale(1.25 2.7)" />
+      <ns0:use href="#pine" transform="translate(14 -353) scale(1.42 2.96)" />
+      <ns0:use href="#pine" transform="translate(42 -239) scale(1.4 2.55)" />
+      <ns0:use href="#spruce" transform="translate(63 -108) scale(1.25 2.05)" />
+      <ns0:use href="#pine" transform="translate(93 -29) scale(1.05 1.72)" />
+      <ns0:use href="#pine" transform="translate(113 -130) scale(.82 2.06)" />
+      <ns0:use href="#spruce" transform="translate(132 -61) scale(.85 1.85)" />
+      <ns0:use href="#pine" transform="translate(149 23) scale(.7 1.52)" />
+      <ns0:use href="#spruce" transform="translate(165 41) scale(.7 1.48)" />
+      <ns0:use href="#pine" transform="translate(177 35) scale(.68 1.5)" />
+      <ns0:use href="#spruce" transform="translate(187 19) scale(.71 1.6)" />
+      <ns0:use href="#pine" transform="translate(203 87) scale(.65 1.32)" />
+      <ns0:use href="#pine" transform="translate(215 74) scale(.68 1.36)" />
+      <ns0:use href="#spruce" transform="translate(229 46) scale(.73 1.51)" />
+      <ns0:use href="#pine" transform="translate(240 40) scale(.8 1.52)" />
+      <ns0:use href="#pine" transform="translate(253 77) scale(.69 1.38)" />
+      <ns0:use href="#spruce" transform="translate(268 85) scale(.7 1.34)" />
+      <ns0:use href="#pine" transform="translate(279 84) scale(.65 1.34)" />
+      <ns0:use href="#spruce" transform="translate(291 141) scale(.59 1.12)" />
+      <ns0:use href="#pine" transform="translate(301 164) scale(.58 1.02)" />
+      <ns0:use href="#pine" transform="translate(312 174) scale(.54 .99)" />
+      <ns0:use href="#spruce" transform="translate(326 157) scale(.63 1.09)" />
+      <ns0:use href="#pine" transform="translate(337 190) scale(.58 .96)" />
+      <ns0:use href="#pine" transform="translate(351 202) scale(.56 .92)" />
+      <ns0:use href="#spruce" transform="translate(365 215) scale(.54 .88)" />
+      <ns0:use href="#pine" transform="translate(377 225) scale(.48 .84)" />
+    </ns0:g>
+    <ns0:g color="#183329">
+      <ns0:use href="#pine" transform="translate(-12 -107) scale(1.18 2.4)" />
+      <ns0:use href="#pine" transform="translate(12 -61) scale(1.2 2.17)" />
+      <ns0:use href="#pine" transform="translate(33 -15) scale(.94 1.97)" />
+      <ns0:use href="#pine" transform="translate(57 52) scale(.87 1.64)" />
+      <ns0:use href="#pine" transform="translate(77 45) scale(.8 1.62)" />
+      <ns0:use href="#pine" transform="translate(100 109) scale(.75 1.36)" />
+      <ns0:use href="#pine" transform="translate(117 135) scale(.8 1.24)" />
+      <ns0:use href="#pine" transform="translate(138 150) scale(.7 1.21)" />
+      <ns0:use href="#spruce" transform="translate(161 130) scale(.8 1.3)" />
+      <ns0:use href="#pine" transform="translate(178 179) scale(.74 1.08)" />
+      <ns0:use href="#pine" transform="translate(199 201) scale(.71 .96)" />
+      <ns0:use href="#pine" transform="translate(218 206) scale(.65 .92)" />
+      <ns0:use href="#pine" transform="translate(234 222) scale(.65 .87)" />
+      <ns0:use href="#pine" transform="translate(251 230) scale(.6 .83)" />
+      <ns0:use href="#pine" transform="translate(268 243) scale(.59 .79)" />
+      <ns0:use href="#pine" transform="translate(284 266) scale(.54 .7)" />
+      <ns0:use href="#pine" transform="translate(300 262) scale(.56 .72)" />
+      <ns0:use href="#pine" transform="translate(316 270) scale(.52 .7)" />
+      <ns0:use href="#pine" transform="translate(331 277) scale(.52 .66)" />
+      <ns0:use href="#spruce" transform="translate(348 274) scale(.57 .68)" />
+      <ns0:use href="#pine" transform="translate(365 288) scale(.5 .63)" />
+    </ns0:g>
+    <ns0:g color="#0b2425">
+      <ns0:use href="#spruce" transform="translate(1001 -307) scale(1.2 2.76)" />
+      <ns0:use href="#pine" transform="translate(975 -224) scale(1.3 2.54)" />
+      <ns0:use href="#pine" transform="translate(961 -146) scale(1.06 2.33)" />
+      <ns0:use href="#pine" transform="translate(938 -183) scale(1.06 2.55)" />
+      <ns0:use href="#spruce" transform="translate(914 -117) scale(.98 2.3)" />
+      <ns0:use href="#pine" transform="translate(904 -100) scale(.78 2.22)" />
+      <ns0:use href="#pine" transform="translate(878 -164) scale(1 2.5)" />
+      <ns0:use href="#pine" transform="translate(854 -87) scale(.95 2.16)" />
+      <ns0:use href="#spruce" transform="translate(834 -46) scale(.98 1.95)" />
+      <ns0:use href="#pine" transform="translate(818 -35) scale(.85 1.89)" />
+      <ns0:use href="#spruce" transform="translate(801 -20) scale(.8 1.85)" />
+      <ns0:use href="#pine" transform="translate(787 17) scale(.85 1.7)" />
+      <ns0:use href="#pine" transform="translate(775 41) scale(.83 1.62)" />
+      <ns0:use href="#pine" transform="translate(758 86) scale(.76 1.43)" />
+      <ns0:use href="#spruce" transform="translate(741 113) scale(.8 1.34)" />
+      <ns0:use href="#pine" transform="translate(727 147) scale(.75 1.2)" />
+      <ns0:use href="#pine" transform="translate(711 187) scale(.66 1.03)" />
+      <ns0:use href="#pine" transform="translate(693 216) scale(.6 .91)" />
+    </ns0:g>
+    <ns0:g color="#34513a" opacity=".72">
+      <ns0:use href="#bough" transform="translate(9 178) scale(.8)" />
+      <ns0:use href="#bough" transform="translate(21 224) scale(.8)" />
+      <ns0:use href="#bough" transform="translate(48 265) scale(.7)" />
+      <ns0:use href="#bough" transform="translate(84 252) scale(.7)" />
+      <ns0:use href="#bough" transform="translate(119 309) scale(.55)" />
+      <ns0:use href="#bough" transform="translate(155 303) scale(.6)" />
+      <ns0:use href="#bough" transform="translate(196 314) scale(.55)" />
+      <ns0:use href="#bough" transform="translate(230 331) scale(.5)" />
+      <ns0:use href="#bough" transform="translate(1012 152) scale(-.9 .9)" />
+      <ns0:use href="#bough" transform="translate(965 206) scale(-.8 .8)" />
+      <ns0:use href="#bough" transform="translate(928 226) scale(-.75 .8)" />
+      <ns0:use href="#bough" transform="translate(881 264) scale(-.6 .7)" />
+      <ns0:use href="#bough" transform="translate(840 288) scale(-.6 .65)" />
+      <ns0:use href="#bough" transform="translate(799 299) scale(-.5 .6)" />
+      <ns0:use href="#bough" transform="translate(759 316) scale(-.45 .55)" />
+    </ns0:g>
+    <ns0:g fill="none" stroke="#84958a" stroke-width="1" opacity=".48">
+      <ns0:path d="M11 425 14 379M15 401 4 395M15 394 22 385M57 433 61 397 56 385M61 408 67 400M61 420 54 414M94 439 96 406 92 397M96 415 103 407M135 438 134 405M135 419 128 411M182 439 183 405M182 420 175 414M183 427 189 417M227 439 227 415M252 439 253 418M279 439 279 418M304 440 304 423M328 440 327 421M347 440 347 426" />
+      <ns0:path d="M995 424 991 363M992 385 976 372M992 379 1002 365M946 437 942 382M943 396 933 387M942 405 952 395M884 436 881 394M882 409 874 402M846 435 840 394M843 407 835 400M797 436 795 412M773 435 773 418M737 436 738 414" />
+    </ns0:g>
+    <ns0:path d="M0 450 13 447 27 449 39 443 51 444 61 439 70 443 82 439 90 443 103 441 114 447 124 446 135 451 151 449 167 451 189 448 213 449 230 445 248 447 267 445 283 447 301 445 323 446 346 443 375 445 405 442 433 443 461 441 496 443 531 440 563 442 597 439 633 441 667 437 691 439 713 435 729 430 739 421 749 419 757 423 768 417 781 422 793 418 808 420 822 417 837 419 851 417 868 421 884 419 898 422 915 421 929 425 945 423 962 427 977 424 994 427 1010 423 1024 424V463H0Z" fill="#71818a" />
+    <ns0:path d="M0 453 23 450 41 451 55 445 70 447 82 444 93 448 107 447 121 452 135 450 150 454 172 451 198 452 219 448 246 448 270 449 299 448 341 447 378 445 417 445 455 443 500 444 541 442 586 443 630 441 674 442 705 439 721 437 738 432 750 428 770 429 791 427 813 427 838 426 862 427 887 426 913 429 933 429 954 431 977 430 1003 432 1024 428V463H0Z" fill="#304a53" />
+  </ns0:g>
+  <ns0:g id="lake">
+    <ns0:path d="M0 460Q130 445 250 442 528 433 700 435 872 429 1024 435V853H0Z" fill="url(#water)" />
+    <ns0:g mask="url(#reflectionMask)">
+      <ns0:use href="#mountains" opacity=".88" transform="translate(0 881) scale(1 -1)" />
+      <ns0:use href="#woodland" opacity=".91" transform="translate(0 889) scale(1 -1.04)" />
+      <ns0:path d="M0 521Q179 508 313 517T590 515 819 515 1024 508V853H0Z" fill="#3e6d91" opacity=".12" />
+      <ns0:path d="M0 597Q101 586 215 593M0 627Q67 619 119 622M0 657 70 652M771 531 867 533M847 551 961 547" fill="none" stroke="#b1c5c5" stroke-width="2" opacity=".12" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="shoreline">
+    <ns0:path d="M0 458 12 452 22 455 31 449 45 451 53 444 62 447 73 443 84 447 95 445 106 450 116 447 127 451 137 449 147 452 156 450 165 451 173 448 182 449 191 446 201 448 210 446 219 448 228 444 238 445 248 443 261 446 248 450 229 451 212 453 193 453 174 455 151 455 133 457 111 459 91 459 72 461 55 461 36 466 18 467 0 471Z" fill="#52636a" />
+    <ns0:path d="M0 457 8 453 15 455 13 461 4 462ZM19 453 29 450 37 452 35 456 26 457ZM42 452 50 448 59 451 55 455 45 455ZM61 446 69 443 76 445 72 451 63 451ZM80 451 88 447 96 449 100 453 87 454ZM105 451 114 449 121 452 115 455 107 454ZM127 452 131 448 138 450 140 453 132 455ZM144 450 150 446 155 449 152 452ZM155 450 160 448 165 450 163 453Z" fill="#b8c6ce" />
+    <ns0:path d="M0 454 11 454M23 451 31 451M45 451 54 450M65 445 72 445M83 450 93 450M107 451 114 451M129 451 134 451" stroke="#e1e6e2" stroke-width="1" />
+    <ns0:path d="M730 428 737 422 743 424 748 421 755 424 760 421 767 424 773 421 781 425 789 421 797 425 807 422 816 425 829 421 838 425 849 423 859 426 871 423 883 426 895 424 906 428 917 425 929 428 940 425 953 428 965 425 977 430 988 427 1001 429 1013 425 1024 429V437L1000 435 980 435 960 434 938 434 917 433 894 433 872 431 851 432 829 430 808 431 787 429 769 430 750 428 737 431Z" fill="#50666b" />
+    <ns0:path d="M738 423 744 421 749 423 746 427 739 427ZM753 424 759 421 764 423 760 427ZM770 423 775 420 780 423 777 427ZM819 423 825 421 830 423 827 426ZM923 417 929 415 933 418 930 421ZM973 422 981 418 988 421 985 425ZM1001 421 1007 418 1013 421 1009 425Z" fill="#93a6b0" />
+    <ns0:path d="M245 534 249 531 261 529 271 531 277 534 271 537 257 539 246 537Z" fill="#4b626e" />
+    <ns0:path d="M241 535 250 531 261 530 271 532 280 535 269 536 259 535 252 537Z" fill="#d0dbdf" />
+    <ns0:path d="M248 534 258 532 267 533M253 537 266 536" stroke="#7b929f" stroke-width="1" />
+    <ns0:path d="M815 511 821 509 828 509 833 512 827 515 819 514Z" fill="#3b515b" />
+    <ns0:path d="M817 511 823 509 828 511 831 512 823 513Z" fill="#a5b7c0" />
+  </ns0:g>
+  <ns0:g id="rising-mist">
+    <ns0:path d="M0 439Q127 430 246 429 390 427 513 426 666 425 780 418 909 415 1024 417V468Q894 461 782 455 672 453 513 450 385 449 246 453 129 462 0 481Z" fill="url(#mist)" opacity=".8" />
+    <ns0:path d="M0 445Q131 435 246 435 385 431 512 431 670 431 801 425 928 423 1024 427V441Q899 435 782 435 667 438 509 438 382 438 246 443 129 444 0 458Z" fill="url(#mist)" opacity=".92" />
+    <ns0:path d="M0 464Q101 451 224 447 355 441 507 439 646 438 769 433 923 428 1024 438V451Q894 443 771 445 646 443 509 444 350 445 225 459 101 466 0 478Z" fill="url(#mist)" opacity=".47" />
+    <ns0:path d="M138 437Q204 419 252 419 280 399 302 398 282 411 271 426 329 424 375 429 271 441 138 450Z" fill="url(#mist)" opacity=".2" />
+    <ns0:path d="M697 430Q743 413 791 411 819 393 840 392 829 408 817 417 899 415 963 422 872 431 697 440Z" fill="url(#mist)" opacity=".26" />
+  </ns0:g>
+  <ns0:g id="rock-reflections">
+    <ns0:path d="M0 649Q45 638 97 630L107 640 75 660 42 673 0 692Z" fill="#0b202a" />
+    <ns0:path d="M137 743Q175 759 217 764L229 782 249 781 273 765 317 763 367 749 383 737 383 715 364 709 289 714Z" fill="#07191e" />
+    <ns0:path d="M220 832 228 853H452L467 839 454 818 353 789Z" fill="#0a1c25" />
+    <ns0:path d="M437 635Q452 649 467 647L491 635 481 631Z" fill="#0a2534" />
+    <ns0:path d="M487 682Q501 700 527 704 550 705 570 691L587 674 555 670Z" fill="#0b2029" />
+    <ns0:path d="M583 644Q600 669 621 685L641 705 661 717 683 723 695 713 716 700 757 689 761 665 730 653Z" fill="#0a1b1e" />
+    <ns0:path d="M693 589Q707 605 735 612L754 620 771 623 787 613 797 594 785 584 736 576Z" fill="#0b212b" />
+    <ns0:path d="M697 706Q715 720 743 723L755 741 774 747 795 739 801 725 821 706 787 689Z" fill="#0c222b" />
+    <ns0:path d="M857 623 860 708Q863 726 880 735L917 751 962 767 997 747 1024 713V625Z" fill="#071715" />
+    <ns0:path d="M875 741 885 773 907 789 933 816 950 823 975 791 1006 751 967 733Z" fill="#0c1c19" />
+  </ns0:g>
+  <ns0:g id="foreground-rocks">
+    <ns0:use href="#rockC" transform="translate(-38 456) scale(1.04 .73)" />
+    <ns0:path d="M0 599 30 600 53 608 69 607 89 612 111 621 106 632 88 636 71 643 47 649 16 659 0 665Z" fill="url(#stone)" />
+    <ns0:path d="M0 600 27 602 46 609 61 611 76 617 91 617 106 623 90 628 75 630 60 639 39 641 21 649 0 651Z" fill="#526b78" />
+    <ns0:path d="M0 605 16 611 30 609 41 618 56 618 70 625 89 623 97 627M3 624 23 623 33 629 51 627 61 634M0 640 19 637 32 641 42 637" fill="none" stroke="#142d3c" stroke-width="2" />
+    <ns0:path d="M5 606 18 607 24 610M37 613 45 614M57 621 67 623M82 621 91 623M11 629 21 627M34 635 44 632" fill="none" stroke="#9cb2bc" stroke-width="1" />
+    <ns0:use href="#rockA" transform="translate(82 560) scale(.34 .23)" />
+    <ns0:use href="#rockB" transform="translate(439 546) scale(.38 .38)" />
+    <ns0:use href="#rockC" transform="translate(483 515) scale(.62 .69)" />
+    <ns0:use href="#rockA" transform="translate(584 448) scale(1 .88)" />
+    <ns0:use href="#rockB" transform="translate(691 453) scale(.67 .63)" />
+    <ns0:path d="M699 588 713 582 725 573 738 567 750 565 761 569 773 575 781 583 790 591 777 588 765 579 756 577 745 582 733 584 723 591 709 594Z" fill="#253d4b" />
+    <ns0:path d="M713 581 725 575 735 573 742 569 752 570M733 581 743 576 752 575 761 578M761 571 769 577 773 582" stroke="#708593" stroke-width="2" fill="none" />
+    <ns0:path d="M688 687 701 678 717 677 731 681 747 677 761 678 773 675 785 679 797 682 807 688 819 695 825 704 810 709 793 710 777 715 755 716 737 713 719 710 703 705 693 698Z" fill="url(#stoneFace)" />
+    <ns0:path d="M692 689 707 681 721 680 732 684 749 680 762 682 775 679 789 684 801 685 813 695 805 701 788 703 773 707 756 706 740 707 723 701 707 701 697 696Z" fill="#506572" />
+    <ns0:path d="M705 687 717 685 725 689 739 687 748 690 761 687 769 691 784 689 793 692M719 695 732 693 743 697 755 694 769 697 783 695 794 698M757 706 770 703 781 707M808 697 817 699" fill="none" stroke="#162b36" stroke-width="2" />
+    <ns0:path d="M739 725 748 719 761 717 776 719 787 725 797 734 789 740 777 743 763 745 752 741 745 735Z" fill="url(#stone)" />
+    <ns0:path d="M741 725 753 721 764 722 772 720 785 727 791 733 780 735 770 732 761 735 749 731Z" fill="#536b78" />
+    <ns0:path d="M758 734 762 741 773 743 781 740" fill="none" stroke="#8a9fa9" stroke-width="2" />
+    <ns0:use href="#rockB" transform="translate(135 450) scale(2.15 1.25)" />
+    <ns0:path d="M140 741 159 731 176 726 190 717 207 713 223 704 238 700 252 690 266 687 281 680 297 679 311 673 327 672 344 675 360 680 375 689 379 699 369 697 359 689 345 687 331 690 318 690 303 697 292 697 279 705 265 707 253 714 237 717 225 724 209 727 195 735 177 737 164 745Z" fill="#526c78" opacity=".55" />
+    <ns0:path d="M153 743 168 737 180 738 193 730 207 730 219 723 235 721 247 713 261 712 274 705 288 703M204 748 220 739 233 738 244 732 257 730M271 721 283 715 296 715 309 707 321 706M324 697 337 695 347 698 358 695" fill="none" stroke="#102835" stroke-width="3" />
+    <ns0:path d="M160 749 176 751 191 748 205 751 219 746 233 746 250 737 263 737M226 716 241 713 249 708M283 689 295 686 307 688 316 684" fill="none" stroke="#91a9b2" stroke-width="2" opacity=".65" />
+    <ns0:use href="#rockA" transform="translate(225 491) scale(2.16 1.43)" />
+    <ns0:path d="M238 777 254 763 271 761 285 751 301 752 314 745 330 748 345 744 360 747 375 745 389 749 407 749 422 755 439 756 453 767 463 777 453 776 441 769 427 770 414 763 399 765 386 759 369 762 355 757 341 760 325 756 310 762 297 760 283 769 268 770 256 779Z" fill="#526b78" opacity=".68" />
+    <ns0:path d="M233 807 245 801 258 805 269 797 283 799 296 791 312 793 325 785 341 787 354 781 369 783 385 777 399 780 413 776 427 781 443 778 456 785M233 825 246 821 260 823 273 817 288 819 301 812 317 814 330 807 345 809 359 802 375 805 389 797 405 800 419 793M261 783 275 778 287 780M325 774 339 771 351 773M380 765 391 763 403 767" fill="none" stroke="#0a202d" stroke-width="3" />
+    <ns0:path d="M239 834 251 837 262 834 275 837 289 832 303 833 319 826 333 827 346 821 361 823 375 816 390 817 405 811 421 812 434 806" fill="none" stroke="#6a8591" stroke-width="2" opacity=".7" />
+    <ns0:use href="#rockB" transform="translate(488 594) scale(.43 .76)" />
+    <ns0:use href="#rockA" transform="translate(498 436) scale(1.28 1.56)" />
+    <ns0:use href="#rockC" transform="translate(619 575) scale(1.43 1.03)" />
+    <ns0:path d="M636 788 650 775 667 771 685 771 701 775 715 774 729 780 744 781 757 789 771 791 785 801 799 804 813 815 828 822 840 834 853 853H635L629 839 632 820 629 805Z" fill="url(#stone)" />
+    <ns0:path d="M640 789 654 779 670 776 685 776 698 781 713 779 727 786 741 786 754 794 769 796 781 806 796 809 810 819 825 828 835 840 821 836 807 829 793 827 777 819 761 818 749 809 733 809 721 800 706 799 692 791 676 791 663 787 651 793Z" fill="#536d7b" />
+    <ns0:path d="M643 799 652 791 661 791 670 782M655 809 661 797 670 793 676 782M671 817 677 803 685 798 687 787M687 823 693 809 695 797 702 790M697 835 705 823 709 807 715 795M709 848 718 833 721 817 727 803M723 853 731 839 734 823 741 811M743 853 748 841 751 823M763 853 765 841 761 829M782 853 777 839 772 827M800 853 791 838M819 853 809 843" fill="none" stroke="#071a25" stroke-width="3" />
+    <ns0:path d="M639 799 650 787 661 784M668 779 676 779 685 783M686 788 695 789M705 785 716 787 724 791M727 798 737 801 745 801M749 808 759 810 765 815M773 821 781 825 793 827M799 833 812 837 821 843M647 816 653 811M669 824 675 818M733 828 737 820M753 839 757 831" fill="none" stroke="#96aeb8" stroke-width="2" />
+    <ns0:path d="M654 799 657 803M665 809 669 806M678 792 679 797M669 827 674 831M689 816 691 821M716 839 719 843M735 797 739 799M765 806 770 809M787 837 793 839" stroke="#b3c7c9" stroke-width="2" opacity=".65" />
+    <ns0:use href="#rockA" transform="translate(440 656) scale(.73 .85)" />
+    <ns0:use href="#rockB" transform="translate(598 772) scale(.38 .4)" />
+    <ns0:use href="#rockA" transform="translate(864 658) scale(.72 .88)" />
+  </ns0:g>
+  <ns0:g id="right-bank-rocks">
+    <ns0:path d="M864 577 871 571 889 565 906 569 920 572 938 573 957 579 975 581 989 587 1006 586 1024 592V661L1007 669 990 667 971 676 949 671 931 677 909 670 887 671 871 662 859 651 848 637 855 621 862 605Z" fill="url(#stoneFace)" />
+    <ns0:path d="M867 578 875 571 889 569 904 573 919 576 935 577 949 583 965 584 980 590 996 590 1009 594 1024 593V606L1009 605 993 599 979 600 965 593 950 594 934 587 919 587 905 581 890 580 877 585Z" fill="#4d6470" />
+    <ns0:path d="M867 609 878 599 892 600 901 593 919 596 930 593 944 601 957 600 970 607 983 606 997 613 1011 614 1024 621V635L1011 632 995 625 981 624 968 617 953 619 940 611 925 613 911 605 897 607 884 605 875 616Z" fill="#3c5665" />
+    <ns0:path d="M865 629 879 623 889 627 903 621 917 625 930 621 943 629 957 628 972 635 987 632 1000 640 1024 641" fill="none" stroke="#06151b" stroke-width="5" />
+    <ns0:path d="M864 644 877 637 891 641 902 635 917 638 932 634 946 644 961 641 975 649 991 645 1007 655" fill="none" stroke="#08191f" stroke-width="4" />
+    <ns0:path d="M872 577 883 574 893 577M900 576 909 578 916 582M927 580 936 581 944 586M954 587 964 589 972 593M980 595 988 596 995 599M873 591 877 588 883 593 889 591M902 596 910 599 918 598M927 603 936 603 943 608M955 612 964 614M986 616 995 619M859 637 865 642M887 631 894 633 902 629M915 647 925 645 933 648M949 657 959 654 967 658" fill="none" stroke="#8ba5af" stroke-width="2" />
+    <ns0:path d="M868 589 874 585 882 586 883 595 877 598 876 608 870 613 867 624 862 628 861 640 855 643 851 637 855 629 855 619 862 611 860 604 865 599Z" fill="#6c701c" />
+    <ns0:path d="M871 591 876 588 879 592 877 596 872 598 871 605 867 607 865 617 862 620 861 629" fill="none" stroke="#a3a33b" stroke-width="3" />
+    <ns0:path d="M873 615 877 610 882 609 885 612 883 617 880 617 877 623 873 624ZM901 636 906 631 910 633 911 637 907 640 903 639ZM931 595 936 593 940 595 939 599 934 599ZM970 622 975 619 981 622 977 625 972 626Z" fill="#849b9e" />
+    <ns0:path d="M877 718 885 705 899 693 914 685 929 683 943 675 960 675 976 666 992 666 1009 656 1024 657V853H980L970 835 971 815 961 801 950 791 939 780 922 775 905 763 889 755 874 738Z" fill="url(#stone)" />
+    <ns0:path d="M883 716 897 701 913 691 929 689 943 681 961 681 977 671 993 672 1009 663 1024 663V682L1007 683 994 692 978 692 964 703 949 701 936 711 923 711 909 721 896 722 881 735 874 738Z" fill="#526b78" />
+    <ns0:path d="M886 738 899 730 911 729 921 720 937 720 950 711 965 715 977 705 991 706 1005 695 1024 696V719L1008 718 994 730 980 728 967 739 952 737 940 747 925 745 913 754 901 749Z" fill="#314c5b" />
+    <ns0:path d="M908 711 917 704 926 705 933 700M944 695 953 690 963 691M977 683 987 679 997 682M900 735 907 735 915 729M931 735 941 730 950 731M963 725 973 722 982 725M995 717 1005 713 1015 715M924 762 936 763 944 769M967 773 977 767 989 770M1009 755 1024 748" fill="none" stroke="#0b1f2b" stroke-width="3" />
+    <ns0:path d="M885 743 893 739 898 743 893 747M909 711 915 707 923 709M940 695 947 691 955 693M969 685 978 679 985 681M993 693 1001 689 1009 691M935 743 943 739 951 740M973 737 983 733 990 735M1007 731 1015 727" fill="none" stroke="#9bb3bb" stroke-width="2" />
+    <ns0:path d="M951 793 958 777 963 760 973 743 986 729 998 722 1011 713 1024 712V853H968L967 839 957 828 962 811Z" fill="#0c222c" />
+    <ns0:path d="M957 783 969 763 977 749 989 735 1001 729 1013 720 1024 720V736L1012 739 1002 749 991 753 983 765 973 771 965 787Z" fill="#3d5a68" />
+    <ns0:path d="M970 797 981 786 990 785 1000 773 1011 771 1024 762V779L1013 783 1003 793 992 794 983 805Z" fill="#314d5b" />
+    <ns0:path d="M987 828 998 813 1009 810 1024 801V817L1013 820 1004 831 993 834 988 843 979 843Z" fill="#3c5763" />
+    <ns0:g>
+      <ns0:use href="#rockB" transform="translate(814 660) scale(1.65 1.06)" />
+      <ns0:use href="#rockC" transform="translate(955 726) scale(.69 .67)" />
+      <ns0:use href="#rockB" transform="translate(975 610) scale(.76 1)" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="foreground-evergreen">
+    <ns0:path d="M1024 569Q997 552 984 535 968 519 966 489M1000 551Q1003 528 1017 507M1008 556Q993 563 975 557M1019 538 1024 516M985 529Q972 529 958 520" fill="none" stroke="#0d1917" stroke-width="3" />
+    <ns0:path d="M973 491Q965 481 959 487M970 497Q981 487 989 493M967 488Q962 476 969 475M993 543Q982 536 979 540M1005 533Q1011 522 1018 527M1007 519Q1000 509 995 515M1013 566Q1007 577 999 573" fill="none" stroke="#354b24" stroke-width="3" stroke-linecap="round" />
+    <ns0:use href="#bough" transform="translate(961 381) rotate(8) scale(.7 .7)" />
+    <ns0:use href="#bough" transform="translate(1018 377) rotate(19) scale(.72 .72)" />
+    <ns0:use href="#bough" transform="translate(1021 357) rotate(8) scale(.8)" />
+    <ns0:use href="#bough" transform="translate(992 381) rotate(5) scale(.79 .79)" />
+    <ns0:use href="#bough" transform="translate(962 405) rotate(-5) scale(.77 .77)" />
+    <ns0:use href="#bough" transform="translate(974 425) rotate(12) scale(.66)" />
+    <ns0:use href="#bough" transform="translate(974 409) rotate(-9) scale(.81 .81)" />
+    <ns0:path d="M1024 635Q1001 649 987 653 969 657 954 672 942 685 927 693M1024 657Q1005 671 994 677 982 683 969 695" fill="none" stroke="#111f16" stroke-width="4" />
+    <ns0:path d="M1007 647 1007 635M993 653 993 642M978 659 972 648M964 668 961 657M950 679 944 669M939 689 934 679M1017 662 1019 651M1003 673 1007 661M989 681 993 671M977 691 980 682" fill="none" stroke="#3c5224" stroke-width="3" stroke-linecap="round" />
+    <ns0:use href="#bough" transform="translate(977 508) rotate(-20) scale(.7 .7)" />
+    <ns0:use href="#bough" transform="translate(936 547) rotate(-35) scale(.66 .66)" />
+    <ns0:use href="#bough" transform="translate(954 548) rotate(-15) scale(.62)" />
+    <ns0:use href="#bough" transform="translate(920 575) rotate(-23) scale(.6 .6)" />
+    <ns0:use href="#bough" transform="translate(898 582) rotate(-27) scale(.65 .65)" />
+    <ns0:use href="#bough" transform="translate(866 624) rotate(-38) scale(.56)" />
+    <ns0:use href="#bough" transform="translate(929 614) rotate(-38) scale(.68 .68)" />
+    <ns0:path d="M1024 721Q1012 742 1005 763 993 790 1007 817 1017 834 1024 849M1024 803Q1003 811 985 809M1024 759 1011 751" fill="none" stroke="#1a2416" stroke-width="4" />
+    <ns0:use href="#bough" transform="translate(928 682) rotate(-49) scale(.58 .58)" />
+    <ns0:use href="#bough" transform="translate(930 696) rotate(-35) scale(.57)" />
+    <ns0:use href="#bough" transform="translate(915 717) rotate(-32) scale(.58 .58)" />
+    <ns0:use href="#bough" transform="translate(927 753) rotate(-48) scale(.56 .56)" />
+    <ns0:use href="#bough" transform="translate(970 755) rotate(-12) scale(.52)" />
+    <ns0:path d="M17 853 21 849 26 848 23 851 20 853Z" fill="#223d4c" />
+    <ns0:path d="M20 851 24 849" stroke="#c2d1d7" stroke-width="1" />
+  </ns0:g>
+  <ns0:g id="water-highlights" fill="none" stroke-linecap="round">
+    <ns0:path d="M0 474Q54 464 89 465M139 455Q204 448 272 451M305 448 377 446M453 444 500 443M727 441 784 440M851 442 895 443" stroke="#c5dce4" stroke-width="1" opacity=".25" />
+    <ns0:path d="M135 756Q199 774 229 775M229 842Q299 859 376 853M437 639Q461 651 479 642M498 693Q521 705 539 703M589 656Q641 683 681 682M697 599Q739 619 769 620M880 680Q917 693 948 689M880 754Q917 783 948 786" stroke="#b2c8d0" stroke-width="1" opacity=".48" />
+    <ns0:path d="M37 481 59 479M127 471 147 470M211 460 230 459M395 457 415 457M449 491 473 490M805 445 816 444M861 466 871 466M955 467 977 469M79 555 89 554M315 512 329 510M379 507 393 506M431 515 443 516" stroke="#e1e9e6" stroke-width="1" opacity=".62" />
+    <ns0:path d="M257 541Q262 539 271 538M258 543 266 543M453 491 465 491M807 516 817 515M17 851 22 850" stroke="#182f3b" stroke-width="1" opacity=".8" />
+  </ns0:g>
+</ns0:svg>

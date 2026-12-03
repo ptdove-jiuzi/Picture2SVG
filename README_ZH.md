@@ -96,6 +96,105 @@
 
 ---
 
+## 🖼 真实案例实测
+
+以下每一组都是**未做任何修饰的真实运行结果**——左半边为原始位图，右半边为**软件实际导出的 SVG 原样重渲**。每张图都附上原始 `.svg` 直链（仅 20~50 KB！），可直接丢进 Illustrator / Inkscape / Photoshop 检查每一个图层；标注里的小圆点分隔名就是模型自己生成的语义图层名。
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**野生鸟类特写** — Canon EOS-1D X Mark II 实拍 · 5472×3648 → **8 个图层**
+<sub>`body · neck-plumage · head-feathers · face · wing-base · flight-feather-coverts · foreground-leg`</sub>
+
+<img src="docs/examples/compare-bird-closeup.jpg" width="880" />
+
+[原始 SVG · 36 KB](docs/examples/bird-closeup-all.svg) · [原图](docs/examples/bird-closeup.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**明亮植被中的鸟** — Canon EOS-1D X Mark II 实拍 · 5472×3648 → **7 个图层**
+<sub>`foliage · body · tail-wing · wing · head-and-neck-details · foreground`</sub>
+
+<img src="docs/examples/compare-bird-in-foliage.jpg" width="880" />
+
+[原始 SVG · 28 KB](docs/examples/bird-in-foliage-all.svg) · [原图](docs/examples/bird-in-foliage.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**金毛寻回犬肖像** — 1536×1536 → **12 个图层**
+<sub>`rear-coat-locks · head · ear-shading · forehead-and-cheek-fur · eyes · mouth · tongue · front-legs · outer-fur-details · coat-texture`</sub>
+
+<img src="docs/examples/compare-golden-retriever.jpg" width="880" />
+
+[原始 SVG · 23 KB](docs/examples/golden-retriever-all.svg) · [原图](docs/examples/golden-retriever.png)
+
+</td>
+<td width="50%" valign="top">
+
+**枝头栖息鸟 — 照片类最细拆分** — 2339×2339 → **14 个图层**
+<sub>`distant-twigs · background-perch · bird-tail · bird-body · bird-folded-wing · bird-legs-and-feet · bird-head-and-neck · bird-beak · bird-eye · perching-branch · foreground-tail-branch`</sub>
+
+<img src="docs/examples/compare-perched-bird.jpg" width="880" />
+
+[原始 SVG · 28 KB](docs/examples/perched-bird-all.svg) · [原图](docs/examples/perched-bird.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**现代玻璃塔楼** — 降噪增强后的实拍 · 5472×3648 → **7 个图层**
+<sub>`distant-construction · rear-building · main-tower · facade-reflections · roof-and-roof-trim · foreground-dome`</sub>
+
+<img src="docs/examples/compare-glass-tower.jpg" width="880" />
+
+[原始 SVG · 21 KB](docs/examples/glass-tower-all.svg) · [原图](docs/examples/glass-tower.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**AI 生成公园长椅** — MiniMax H3 文生图 · 2496×1664 → **14 个图层**
+<sub>`distant-buildings · distant-woodland · tree-trunks · overhead-foliage · distant-people · litter-bin · bench-frame-rear · bench-seat · bench-back-slats · bench-arms · foreground-grasses · sunlit-details`</sub>
+
+<img src="docs/examples/compare-ai-park-bench.jpg" width="880" />
+
+[原始 SVG · 34 KB](docs/examples/ai-park-bench-all.svg) · [原图](docs/examples/ai-park-bench.jpg)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**AI 生成雾中湖景** — MiniMax H3 文生图 · 5024×3360 → **7 个图层**
+<sub>`lake-and-reflections · mountain-range · shoreline-and-distant-ripples · mist-and-water-highlights · midground-rocks · foreground-rocks`</sub>
+
+<img src="docs/examples/compare-ai-misty-lake.jpg" width="880" />
+
+[原始 SVG · 49 KB](docs/examples/ai-misty-lake-selected.svg) · [第二次运行 · 45 KB](docs/examples/ai-misty-lake-selected-alt.svg) · [原图](docs/examples/ai-misty-lake.jpg)
+
+</td>
+<td width="50%" valign="top">
+
+**动漫角色正面立绘 — 最深图层树** — 1760×1344 → **22 个图层**
+<sub>`sweeping-tail · back-hair · maid-headdress · side-bows · hair-ribbons · dress-body · sleeves · collar-bow · apron · shoes · skirt-ruffles · face · eyes-and-expression · hair-cap · temple-curls · forehead-ornament …`</sub>
+
+<img src="docs/examples/compare-anime-maid.jpg" width="880" />
+
+[原始 SVG · 33 KB](docs/examples/anime-maid-all.svg) · [原图](docs/examples/anime-maid.png)
+
+</td>
+</tr>
+</table>
+
+<sub>①②⑤ 为真实摄影作品（①② 使用 Canon EOS-1D X Mark II 拍摄）；⑥⑦ 为 AI 生成图像，⑧ 为插画——用来展示模型对合成艺术素材的拆分表现。超过 4 MB 的位图已为仓库体积做了重压缩；SVG 文件为软件导出的原封不动字节。</sub>
+
+---
+
 ## ✨ 和别的图片转 SVG 工具差在哪
 
 大多数工具丢给你的是**一堆扁平路径**。Picture2SVG 给你的是**一份真正能编辑的分层文档** —— 因为 Unlimited-SVG 本身就是逐笔重绘、并输出带语义分组与 `id` 的 SVG 元素，而本软件把每一个元素都变成了真实的图层。

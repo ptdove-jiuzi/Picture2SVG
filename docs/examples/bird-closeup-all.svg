@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" width="1024.00" height="682.67" viewBox="0.00 170.67 1024.00 682.67">
+  <ns0:defs id="001_defs_8c7f8c">
+    <ns0:linearGradient id="bg" x1="0" y1="0" x2="1" y2=".3">
+      <ns0:stop stop-color="#555952" />
+      <ns0:stop offset=".33" stop-color="#263024" />
+      <ns0:stop offset=".62" stop-color="#4b5147" />
+      <ns0:stop offset="1" stop-color="#514638" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="bgLight">
+      <ns0:stop stop-color="#7c8274" />
+      <ns0:stop offset="1" stop-color="#717970" stop-opacity="0" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="branch" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#77716a" />
+      <ns0:stop offset=".55" stop-color="#5c4e49" />
+      <ns0:stop offset="1" stop-color="#1c1b12" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="body" x1="0" y1="0" x2="1" y2=".5">
+      <ns0:stop stop-color="#7b8a89" />
+      <ns0:stop offset=".35" stop-color="#c5c5c8" />
+      <ns0:stop offset=".62" stop-color="#e0dce1" />
+      <ns0:stop offset=".84" stop-color="#b3adb4" />
+      <ns0:stop offset="1" stop-color="#77736f" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="neck" x1=".35" y1="0" x2=".65" y2="1">
+      <ns0:stop stop-color="#e5dfe6" />
+      <ns0:stop offset=".36" stop-color="#eae5ec" />
+      <ns0:stop offset=".64" stop-color="#d2cbd2" />
+      <ns0:stop offset=".84" stop-color="#aaa7b0" />
+      <ns0:stop offset="1" stop-color="#62696a" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="head" x1=".2" y1="0" x2=".7" y2="1">
+      <ns0:stop stop-color="#e5e0e7" />
+      <ns0:stop offset=".35" stop-color="#d7cdd5" />
+      <ns0:stop offset=".7" stop-color="#b9afb4" />
+      <ns0:stop offset="1" stop-color="#77766e" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="beak" x1="0" y1="0" x2="1" y2=".4">
+      <ns0:stop stop-color="#d3dce2" />
+      <ns0:stop offset=".45" stop-color="#9faeb9" />
+      <ns0:stop offset=".72" stop-color="#68747e" />
+      <ns0:stop offset="1" stop-color="#d2c9c3" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="wing" x1=".15" y1="1" x2=".8" y2="0">
+      <ns0:stop stop-color="#3d4d54" />
+      <ns0:stop offset=".35" stop-color="#56646a" />
+      <ns0:stop offset=".7" stop-color="#647b7d" />
+      <ns0:stop offset="1" stop-color="#7b8e8c" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="flight" x1="0" y1="0" x2="1" y2=".6">
+      <ns0:stop stop-color="#7a8e94" />
+      <ns0:stop offset=".35" stop-color="#55636c" />
+      <ns0:stop offset=".7" stop-color="#3c444c" />
+      <ns0:stop offset="1" stop-color="#22282c" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="flightLight" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#8b9a9d" />
+      <ns0:stop offset=".4" stop-color="#65747c" />
+      <ns0:stop offset=".8" stop-color="#444d55" />
+      <ns0:stop offset="1" stop-color="#242b30" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="covert" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#7e9692" />
+      <ns0:stop offset=".3" stop-color="#6d8586" />
+      <ns0:stop offset=".65" stop-color="#66787d" />
+      <ns0:stop offset="1" stop-color="#4e5c65" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="greenFeather" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#7c9690" />
+      <ns0:stop offset=".45" stop-color="#8e9b78" />
+      <ns0:stop offset=".7" stop-color="#a1a17b" />
+      <ns0:stop offset="1" stop-color="#5c7476" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="brownFeather" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#a2a17f" />
+      <ns0:stop offset=".5" stop-color="#a3a17b" />
+      <ns0:stop offset=".8" stop-color="#7d8b78" />
+      <ns0:stop offset="1" stop-color="#5c6e70" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="iris" cx=".35" cy=".28" r=".8">
+      <ns0:stop stop-color="#9b5360" />
+      <ns0:stop offset=".5" stop-color="#6b2636" />
+      <ns0:stop offset=".8" stop-color="#3c111a" />
+      <ns0:stop offset="1" stop-color="#1b090d" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="foot" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#b4a99a" />
+      <ns0:stop offset=".4" stop-color="#8d8873" />
+      <ns0:stop offset=".7" stop-color="#4b5035" />
+      <ns0:stop offset="1" stop-color="#171d0d" />
+    </ns0:linearGradient>
+    <ns0:filter id="blur">
+      <ns0:feGaussianBlur stdDeviation="22" />
+    </ns0:filter>
+    <ns0:filter id="soft">
+      <ns0:feGaussianBlur stdDeviation="5" />
+    </ns0:filter>
+    <ns0:pattern id="down" width="15" height="12" patternUnits="userSpaceOnUse" patternTransform="matrix(0.92050485345244 -0.390731128489274 0.390731128489274 0.92050485345244 -67 14)" x="0" y="171">
+      <ns0:path d="M0 2Q4 5 9 2M5 7Q9 9 14 6M-3 10 3 11" fill="none" stroke="#8c7f8c" stroke-width="1" opacity=".25" />
+      <ns0:path d="M1 3 7 3M8 9 14 8" fill="none" stroke="#fff" stroke-width="1" opacity=".4" />
+    </ns0:pattern>
+    <ns0:pattern id="fine" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="matrix(0.913545457642601 0.4067366430758 -0.4067366430758 0.913545457642601 69 15)" x="0" y="171">
+      <ns0:path d="M0 2Q3 4 7 2M3 6 8 5" fill="none" stroke="#5f5b62" stroke-width="1" opacity=".25" />
+      <ns0:path d="M1 3 5 3" stroke="#fff" stroke-width="1" opacity=".5" />
+    </ns0:pattern>
+    <ns0:pattern id="breastFeathers" width="21" height="26" patternUnits="userSpaceOnUse" patternTransform="matrix(0.951056516295154 0.309016994374947 -0.309016994374947 0.951056516295154 53 8)" x="0" y="171">
+      <ns0:path d="M3 0Q0 12 5 22M7 1Q3 13 9 26M11 0Q8 12 13 25M15 0Q13 13 18 24" fill="none" stroke="#66616b" stroke-width="1" opacity=".35" />
+      <ns0:path d="M4 1Q3 12 7 20M13 3Q11 14 15 23" fill="none" stroke="#f3edf1" stroke-width="1" opacity=".5" />
+    </ns0:pattern>
+    <ns0:path id="smallFeather" d="M0 171C-5 177-8 186-6 193Q-2 199 3 195C8 190 10 178 7 172Q3 169 0 171Z" fill="url(#covert)" stroke="#4f666b" stroke-width="1" />
+    <ns0:path id="goldFeather" d="M0 171C-5 176-8 186-6 193Q-2 199 3 195C8 190 10 178 7 172Q3 169 0 171Z" fill="url(#brownFeather)" stroke="#7a8b7c" stroke-width="1" />
+    <ns0:path id="greenFeather" d="M0 171C-5 177-8 186-6 193Q-2 199 3 195C8 190 10 178 7 172Q3 169 0 171Z" fill="url(#greenFeather)" stroke="#697f78" stroke-width="1" />
+    <ns0:path id="brownFeather" d="M0 171C-5 177-8 186-6 193Q-2 199 3 195C8 190 10 178 7 172Q3 169 0 171Z" fill="url(#brownFeather)" stroke="#78877b" stroke-width="1" />
+    <ns0:clipPath id="birdClip">
+      <ns0:path d="M300 450C291 436 285 422 283 408 282 396 288 381 295 373L293 364 302 364 297 349 313 354 309 337 327 324 342 324 357 330 385 335C416 340 451 341 482 345L493 353 512 359 521 367 539 373 548 381 567 387 583 395 602 403 614 410C655 409 689 412 715 423 756 439 787 475 801 521 823 556 835 602 833 643 833 699 810 753 773 794 740 829 694 848 643 862L269 862C263 834 265 800 270 771 265 751 273 729 277 714L280 700 276 705C282 675 308 643 339 620 374 596 416 579 468 561 473 528 469 502 457 486 439 470 416 468 393 468 369 468 340 468 322 476L300 490 284 515 277 526 268 523C262 510 265 496 274 482L284 468 290 455Z" />
+    </ns0:clipPath>
+    <ns0:clipPath id="wingClip">
+      <ns0:path d="M304 862C333 804 366 753 405 701 444 648 470 600 521 552 567 509 621 477 662 469 703 463 746 486 777 512 807 538 820 571 817 608 812 661 785 713 747 759 708 806 660 841 614 862Z" />
+    </ns0:clipPath>
+  </ns0:defs>
+  <ns0:g id="background">
+    <ns0:path fill="url(#bg)" d="M0 171H1024V853H0Z" />
+    <ns0:g filter="url(#blur)">
+      <ns0:path d="M0 171H217L0 370Z" fill="#6b6e67" />
+      <ns0:path d="M201 141C273 195 358 224 428 282L544 399 585 171Z" fill="#15170d" />
+      <ns0:path d="M310 137C369 186 417 207 480 253" fill="none" stroke="url(#branch)" stroke-width="61" />
+      <ns0:ellipse cx="484" cy="260" rx="29" ry="42" fill="#8a7d77" />
+      <ns0:path d="M0 431C110 391 169 285 238 239L301 271C224 382 211 495 136 602L0 730Z" fill="#1b281b" />
+      <ns0:ellipse cx="317" cy="674" rx="256" ry="218" fill="url(#bgLight)" />
+      <ns0:path d="M0 853 0 788C115 719 164 713 225 771L247 853Z" fill="#626c60" />
+      <ns0:path d="M564 853 620 759 746 719 837 853Z" fill="#1b2113" />
+      <ns0:ellipse cx="937" cy="232" rx="29" ry="56" fill="#100e09" />
+      <ns0:path d="M827 154 858 853H1024V154Z" fill="#5a4d40" opacity=".6" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="body">
+    <ns0:path d="M300 450C291 436 285 422 283 408 282 396 288 381 295 373L293 364 302 364 297 349 313 354 309 337 327 324 342 324 357 330 385 335C416 340 451 341 482 345L493 353 512 359 521 367 539 373 548 381 567 387 583 395 602 403 614 410C655 409 689 412 715 423 756 439 787 475 801 521 823 556 835 602 833 643 833 699 810 753 773 794 740 829 694 848 643 862L269 862C263 834 265 800 270 771 265 751 273 729 277 714L280 700 276 705C282 675 308 643 339 620 374 596 416 579 468 561 473 528 469 502 457 486 439 470 416 468 393 468 369 468 340 468 322 476L300 490 284 515 277 526 268 523C262 510 265 496 274 482L284 468 290 455Z" fill="url(#body)" />
+    <ns0:path d="M467 476C490 451 533 433 580 421 631 408 685 412 717 430 756 451 782 486 801 527L782 561 701 541 622 535 532 585 468 579C474 538 472 509 462 492Z" fill="url(#neck)" />
+    <ns0:path d="M805 554C835 625 836 684 806 743 783 788 744 823 701 835L701 800C771 732 793 660 805 554Z" fill="#a6a5a4" />
+    <ns0:path d="M805 554C835 625 836 684 806 743 783 788 744 823 701 835L701 800C771 732 793 660 805 554Z" fill="url(#breastFeathers)" opacity=".8" />
+    <ns0:path d="M280 852C274 803 287 753 316 714 350 669 402 637 468 596L497 572 487 608C432 653 381 713 350 771L316 853Z" fill="#a8a7a6" />
+    <ns0:path d="M280 852C274 803 287 753 316 714 350 669 402 637 468 596L497 572 487 608C432 653 381 713 350 771L316 853Z" fill="url(#breastFeathers)" />
+    <ns0:path d="M279 711C300 683 329 655 363 633 400 609 431 595 468 579L482 573C463 606 429 633 397 654 359 678 319 697 279 711Z" fill="#7d9694" />
+    <ns0:path d="M279 711C300 683 329 655 363 633 400 609 431 595 468 579L482 573C463 606 429 633 397 654 359 678 319 697 279 711Z" fill="url(#fine)" />
+    <ns0:path d="M283 705C320 694 359 678 391 657 417 640 445 616 464 596 435 631 412 660 383 679 348 700 315 713 283 705Z" fill="#31342f" />
+    <ns0:path d="M288 719C329 709 364 695 399 671L386 689C352 712 317 724 288 719Z" fill="#c1b7b0" />
+    <ns0:path d="M275 783C296 757 317 736 350 719L337 741C311 761 294 777 275 783Z" fill="#2c3530" />
+    <ns0:path d="M272 801C293 780 313 764 334 748L323 768 272 812Z" fill="#b8b6b1" />
+    <ns0:path d="M282 841C293 808 311 783 329 763L319 794 294 853H278Z" fill="#526e6c" />
+    <ns0:path d="M305 489C332 468 366 463 404 468 431 470 449 478 460 495 470 514 473 541 468 566 474 524 468 495 451 480 422 457 382 455 349 461Z" fill="#6d7067" opacity=".5" />
+    <ns0:path d="M304 450C291 436 285 422 283 408 282 396 288 381 295 373L293 364 302 364 297 349 313 354 309 337 327 324 342 324 357 330 385 335C416 340 451 341 482 345L493 353 512 359 521 367 539 373 548 381 567 387 583 395 602 403 614 410C655 409 689 412 715 423 756 439 787 475 801 521L777 512C746 486 703 463 662 469 621 477 567 509 521 552L468 579C473 528 469 502 457 486 439 470 416 468 393 468 369 468 340 468 322 476L300 490 284 515 277 526 268 523C262 510 265 496 274 482L284 468 290 455Z" fill="url(#neck)" />
+    <ns0:path d="M304 450C291 436 285 422 283 408 282 396 288 381 295 373L293 364 302 364 297 349 313 354 309 337 327 324 342 324 357 330 385 335C416 340 451 341 482 345L493 353 512 359 521 367 539 373 548 381 567 387 583 395 602 403 614 410C655 409 689 412 715 423 756 439 787 475 801 521L777 512C746 486 703 463 662 469 621 477 567 509 521 552L468 579C473 528 469 502 457 486 439 470 416 468 393 468 369 468 340 468 322 476L300 490 284 515 277 526 268 523C262 510 265 496 274 482L284 468 290 455Z" fill="url(#fine)" />
+    <ns0:path d="M289 406C300 387 317 366 340 352 363 339 393 340 416 342 387 345 365 355 347 369 329 384 319 407 303 423Z" fill="#f0e8ee" opacity=".5" />
+    <ns0:path d="M314 445C340 436 364 437 387 447 412 457 439 458 460 474 440 468 417 467 393 465 365 463 339 467 319 474L299 487Z" fill="#a99b9e" opacity=".5" />
+    <ns0:path d="M469 462C508 436 567 422 614 417 660 411 699 418 725 433 684 422 638 426 601 436 550 449 509 469 485 492Z" fill="#f1edf2" opacity=".4" />
+    <ns0:path d="M469 579C474 528 469 502 457 486L467 494C480 521 480 550 474 575Z" fill="#757d83" />
+  </ns0:g>
+  <ns0:g id="neck-plumage" clip-path="url(#birdClip)">
+    <ns0:path d="M470 487C518 451 582 433 637 428 689 422 732 437 760 466L800 521 784 539 733 492 677 474 621 492 537 546 468 579Z" fill="url(#breastFeathers)" />
+    <ns0:g fill="none" stroke-linecap="round">
+      <ns0:path d="M474 567Q480 537 476 518M480 567Q486 534 482 514M486 564Q493 532 490 509M492 561Q499 529 497 506M498 557Q505 525 504 503M504 553Q513 521 512 500M511 549Q519 518 520 497M518 544Q527 514 528 494M525 539Q535 509 537 491M532 534Q543 504 545 488M539 529Q550 500 554 485M547 523Q558 495 562 482M555 517Q566 491 571 479M562 512Q574 486 579 476M570 506Q582 482 587 473M578 501Q590 478 596 470M586 496Q599 474 605 468M595 491Q608 470 614 464M603 486Q617 466 624 461M612 482Q626 463 633 458M622 478Q637 459 643 456M632 474Q647 457 653 454M643 471Q657 455 663 453M654 469Q667 454 674 453M665 468Q678 455 684 455M676 469Q689 457 695 458M687 470Q700 460 706 462M698 473Q710 464 717 467M709 476Q721 469 728 473M720 480Q732 474 739 479M731 486Q743 480 750 486M742 492Q753 487 760 494M753 500Q765 495 771 503M764 509Q776 504 782 514M775 519Q786 515 793 527" stroke="#6c6874" stroke-width="1" opacity=".7" />
+      <ns0:path d="M476 567Q481 538 479 519M483 565Q489 536 486 515M490 561Q497 532 494 509M497 558Q504 527 502 506M504 554Q512 523 510 503M512 549Q521 519 518 499M520 544Q529 515 527 495M528 538Q538 509 536 492M536 532Q547 504 546 489M544 526Q555 499 556 486M552 520Q564 495 567 483M561 514Q573 490 576 479M569 508Q582 486 585 475M578 503Q591 481 595 472M587 497Q601 477 605 469M596 492Q611 473 615 466M606 487Q620 468 625 463M616 483Q631 464 637 459M627 479Q642 461 648 457M638 474Q653 459 659 456M649 472Q664 458 670 456M660 470Q674 458 681 457M672 470Q685 460 692 460M684 471Q696 463 703 464M695 474Q707 467 714 469M707 478Q718 472 725 475M718 482Q730 477 736 481M730 488Q741 484 747 489M741 495Q752 492 758 497M753 503Q764 500 769 507M765 512Q775 509 780 517" stroke="#f5eff3" stroke-width="1" opacity=".8" />
+      <ns0:path d="M489 479 486 494M497 474 495 490M505 470 503 486M514 466 512 480M523 462 521 476M532 458 530 472M542 454 540 468M552 451 550 464M562 447 561 460M573 444 572 456M585 440 583 452M596 438 594 448M608 435 606 445M620 433 619 442M632 431 631 439M644 430 644 437M657 430 658 436M670 431 672 437M683 433 685 439M695 436 698 442M707 440 711 446M719 446 724 452M730 453 736 459M741 461 747 468M752 471 758 479M763 482 769 491" stroke="#8b7f8c" stroke-width="1" opacity=".65" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="head-feathers" fill="none" stroke-linecap="round">
+    <ns0:path d="M294 376 286 369 300 372 290 361 304 367 293 355 308 363 299 348 312 358 305 340 318 354 310 334 323 351 317 329 328 348 325 325 333 345 336 324 339 345 346 326 346 346 356 330 352 347 366 333 358 349 375 337 364 352 384 340 370 355 394 345" stroke="#f0eaf0" stroke-width="1" />
+    <ns0:path d="M299 369 294 361M305 368 300 352M311 364 308 341M317 360 315 335M323 357 323 329M329 353 331 326M335 352 340 329M341 352 349 332M346 353 358 336M353 354 369 340M359 355 378 344" stroke="#9f949f" stroke-width="1" />
+    <ns0:path d="M302 381 311 369M308 386 320 370M316 380 328 364M323 375 338 360M332 369 350 356M343 364 364 353M355 360 379 351M366 358 393 350M380 355 407 349M397 353 423 350M414 352 439 352M431 353 457 354M448 355 474 358M463 358 487 364M478 363 503 370M493 369 518 377M508 376 533 384M524 383 549 392M539 391 564 400M555 399 580 408M571 406 596 416M587 413 611 422" stroke="#f4edf2" stroke-width="1" opacity=".8" />
+    <ns0:path d="M318 387Q327 375 340 369M323 393Q335 379 348 375M329 399Q340 387 352 382M364 370Q385 362 407 364M371 375Q393 368 416 370M379 381Q401 375 424 377M385 387Q409 382 433 384M391 393Q416 389 442 393M399 400Q422 397 449 402M404 407Q430 404 457 410M410 414Q436 411 463 418M416 422Q444 419 470 427M422 430Q451 427 477 436M429 438Q458 435 485 445M438 445Q465 444 492 454M447 454Q473 453 499 463M457 463Q482 462 508 472" stroke="#a396a1" stroke-width="1" opacity=".65" />
+    <ns0:path d="M315 416Q329 405 340 403M314 422Q329 411 341 410M311 429Q326 419 340 416M310 436Q326 426 342 422M317 439Q334 429 352 428M326 444Q343 434 362 434M335 448Q353 439 373 439M346 452Q365 445 385 445M358 456Q377 450 397 451M371 460Q389 455 410 458M384 463Q404 460 423 464M398 467Q417 464 436 470" stroke="#f0e7e9" stroke-width="1" opacity=".7" />
+    <ns0:path d="M305 423 297 432M308 428 300 439M311 433 303 445M313 438 305 450M317 442 309 454M321 446 313 459M326 450 318 463M333 453 324 468M340 457 332 471M348 460 340 473M357 463 350 474M367 465 361 474M378 467 373 475M388 468 384 476M399 470 395 477M410 472 407 480M421 474 418 482M432 477 429 486M444 482 441 492M454 490 451 499" stroke="#8e8588" stroke-width="1" opacity=".65" />
+    <ns0:path d="M288 404 294 414M290 399 299 410M293 393 302 404M297 387 306 398M300 382 310 391M305 377 315 384" stroke="#f7f0f2" stroke-width="1" />
+  </ns0:g>
+  <ns0:g id="face">
+    <ns0:path d="M340 387C344 377 355 373 366 376 378 379 383 388 381 399 379 410 370 418 359 419 348 418 340 410 339 401 337 396 338 391 340 387Z" fill="#d8c7d0" />
+    <ns0:path d="M342 389C345 380 354 376 363 377 374 378 380 387 379 398 378 408 370 416 361 416 351 416 343 410 341 401 340 397 340 393 342 389Z" fill="#f0e3e8" />
+    <ns0:path d="M345 388C349 381 356 379 364 381 373 383 377 390 376 399 375 408 369 413 361 414 352 415 346 409 344 401 342 396 343 392 345 388Z" fill="#7c263c" />
+    <ns0:path d="M347 388C351 382 358 381 364 383 372 386 375 392 374 399 373 407 368 411 361 412 353 413 347 408 346 400 345 395 345 392 347 388Z" fill="url(#iris)" />
+    <ns0:ellipse cx="359" cy="396" rx="10" ry="12" fill="#080b0d" />
+    <ns0:path d="M349 391C350 387 353 385 357 385 360 385 364 387 365 390 361 389 358 388 355 390L352 393Z" fill="#d6dce2" opacity=".8" />
+    <ns0:path d="M350 391Q354 387 359 390" fill="none" stroke="#f5f2f3" stroke-width="1" stroke-linecap="round" />
+    <ns0:path d="M348 401Q351 409 358 410" fill="none" stroke="#b16b79" stroke-width="1" opacity=".65" />
+    <ns0:path d="M342 385 345 381M346 381 350 379M352 378 356 377M359 377 364 378M367 379 371 381M374 383 376 387M378 390 379 394M378 400 377 404M375 408 372 411M369 414 365 416M361 416 357 416M353 414 350 412M346 410 344 407M342 403 341 399M341 395 341 391" fill="none" stroke="#fff0f3" stroke-width="1" stroke-linecap="round" />
+    <ns0:path d="M295 449C302 445 310 445 316 439L330 435C323 444 317 448 311 457L298 469 287 468Z" fill="#d4c6c7" />
+    <ns0:path d="M292 453 301 451 307 452 302 458 296 462 289 462Z" fill="#a77c8e" />
+    <ns0:path d="M294 453 299 454 297 457 292 457Z" fill="#e3c5d4" />
+    <ns0:path d="M308 450 315 446 321 443 316 448 310 454Z" fill="#323c3e" />
+    <ns0:path d="M286 469C293 465 300 467 303 473 297 484 289 494 285 504 281 514 276 522 271 525 265 521 264 512 266 501 269 489 277 479 286 469Z" fill="url(#beak)" />
+    <ns0:path d="M287 471C290 468 294 468 297 469 290 480 283 492 279 503 276 511 273 519 271 522 268 515 271 504 275 495Z" fill="#c4d0da" opacity=".65" />
+    <ns0:path d="M302 461C297 475 287 487 280 502 276 510 273 518 271 523" fill="none" stroke="#4d5863" stroke-width="2" />
+    <ns0:path d="M300 467C293 482 284 493 278 509" fill="none" stroke="#e1e0e0" stroke-width="1" />
+    <ns0:path d="M290 466C290 463 293 462 294 463 294 466 292 469 290 469Z" fill="#3b3b45" />
+    <ns0:path d="M269 521 272 524 275 522" fill="none" stroke="#e6dedc" stroke-width="1" />
+    <ns0:path d="M278 485 282 480M274 493 277 489M271 503 273 498M279 509 282 504M284 498 288 492M290 486 294 480" fill="none" stroke="#7e8b98" stroke-width="1" opacity=".7" />
+  </ns0:g>
+  <ns0:g id="wing-base">
+    <ns0:path d="M304 862C333 804 366 753 405 701 444 648 470 600 521 552 567 509 621 477 662 469 703 463 746 486 777 512 807 538 820 571 817 608 812 661 785 713 747 759 708 806 660 841 614 862Z" fill="url(#wing)" />
+    <ns0:path d="M308 861C367 783 401 731 445 674 484 624 527 579 569 546 515 624 494 692 452 759 422 806 388 837 362 862Z" fill="#2c3a40" />
+    <ns0:path d="M340 862C392 814 436 765 468 711 497 660 526 610 561 577 539 635 516 694 483 748 453 796 416 835 385 862Z" fill="url(#flight)" />
+    <ns0:path d="M381 862C434 815 474 765 503 711 531 659 554 614 580 587 563 640 544 696 515 747 489 794 454 832 423 862Z" fill="#303a40" />
+    <ns0:path d="M424 862C473 817 512 763 540 706 562 660 582 620 604 596 590 647 573 701 548 749 524 796 494 835 464 862Z" fill="url(#flight)" />
+    <ns0:path d="M468 862C516 816 553 757 579 700 600 653 615 620 633 600 621 649 606 701 584 748 562 795 534 835 505 862Z" fill="#30383e" />
+    <ns0:path d="M504 862C552 812 591 748 614 690 631 649 646 620 661 604 652 649 637 699 618 742 596 789 568 833 544 862Z" fill="url(#flightLight)" />
+    <ns0:path d="M546 862C591 812 628 748 651 689 668 646 682 619 694 607 686 649 672 698 652 740 631 786 608 828 584 862Z" fill="#2e363b" />
+    <ns0:path d="M589 862C630 812 665 753 686 696 701 655 713 625 725 610 719 655 706 701 689 741 669 788 643 829 621 862Z" fill="url(#flightLight)" />
+    <ns0:path d="M623 862C664 814 696 756 717 700 732 659 742 631 753 616 747 660 734 704 717 746 698 789 676 829 653 862Z" fill="#2b3338" />
+    <ns0:path d="M656 847C695 802 725 748 745 695 759 658 770 630 782 614 776 656 764 695 748 731 728 775 704 812 678 840Z" fill="url(#flightLight)" />
+    <ns0:path d="M684 827C723 783 753 730 773 678 786 646 795 620 803 602 800 643 788 684 771 719 751 759 728 794 705 817Z" fill="#27343b" />
+    <ns0:path d="M709 806C747 763 777 713 795 663 806 633 812 606 813 585 820 619 808 661 794 695 775 737 749 777 726 796Z" fill="url(#flightLight)" />
+    <ns0:path d="M730 782C766 736 794 684 807 637 813 615 817 590 815 569 823 601 818 631 807 665 791 710 766 751 745 774Z" fill="#3b4b50" />
+    <ns0:g fill="none" stroke="#9ba5a5" stroke-width="1" opacity=".35">
+      <ns0:path d="M337 860Q416 788 468 711" />
+      <ns0:path d="M383 860Q469 783 532 634" />
+      <ns0:path d="M427 860Q515 780 578 602" />
+      <ns0:path d="M470 860Q560 766 631 609" />
+      <ns0:path d="M509 860Q604 751 661 614" />
+      <ns0:path d="M550 860Q642 746 694 618" />
+      <ns0:path d="M591 860Q684 742 725 620" />
+      <ns0:path d="M626 858Q719 744 753 627" />
+      <ns0:path d="M660 843Q748 735 782 625" />
+      <ns0:path d="M689 823Q777 715 803 618" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="flight-feather-coverts" clip-path="url(#wingClip)">
+    <ns0:path d="M305 861C346 799 383 749 419 701 451 657 479 614 509 579 483 636 457 690 422 741 384 794 347 836 320 861Z" fill="url(#flightLight)" />
+    <ns0:path d="M334 858C379 803 415 756 444 710 472 666 497 622 525 591 507 646 480 701 449 749 417 797 383 835 357 861Z" fill="url(#flight)" />
+    <ns0:path d="M370 852C409 806 444 759 473 711 497 669 521 627 545 601 527 655 504 707 477 753 449 798 416 835 392 859Z" fill="url(#flightLight)" />
+    <ns0:path d="M407 839C445 794 476 748 503 701 525 660 545 625 567 602 551 654 530 705 504 750 480 791 451 827 428 849Z" fill="url(#flight)" />
+    <ns0:path d="M445 818C480 777 509 730 533 685 553 649 572 620 591 602 577 649 557 699 534 741 513 780 487 813 465 832Z" fill="url(#flightLight)" />
+    <ns0:path d="M484 800C515 760 542 713 564 671 581 639 598 614 616 599 603 644 585 689 564 728 544 765 521 795 502 812Z" fill="url(#flight)" />
+    <ns0:path d="M521 780C550 741 575 695 595 655 610 625 625 606 642 593 631 636 614 678 596 713 578 748 556 776 538 793Z" fill="url(#flightLight)" />
+    <ns0:path d="M558 759C584 722 607 681 625 643 639 614 653 596 668 587 659 627 643 666 626 699 609 730 591 754 575 769Z" fill="url(#flight)" />
+    <ns0:path d="M594 736C618 702 638 665 655 631 667 606 680 591 695 582 687 620 672 655 656 684 641 711 625 730 610 746Z" fill="url(#flightLight)" />
+    <ns0:path d="M630 713C652 683 670 649 684 620 695 596 707 583 720 574 714 610 701 641 685 667 672 690 657 707 644 720Z" fill="url(#flight)" />
+    <ns0:path d="M664 689C684 662 700 633 713 607 724 585 734 572 746 563 742 596 730 624 716 647 704 667 689 684 678 695Z" fill="url(#flightLight)" />
+    <ns0:path d="M696 666C715 643 730 616 742 592 752 572 761 559 771 552 770 582 759 608 747 628 736 647 722 662 710 672Z" fill="url(#flight)" />
+    <ns0:path d="M726 640C744 619 758 596 768 576 777 559 784 549 792 544 794 568 784 592 774 609 765 625 752 638 740 646Z" fill="url(#flightLight)" />
+    <ns0:path d="M754 615C770 596 782 577 789 561 794 550 800 544 806 544 811 567 802 585 793 599 785 612 775 621 765 625Z" fill="url(#flight)" />
+    <ns0:path d="M779 591C793 574 801 559 805 550 817 568 812 587 802 602L789 614Z" fill="#5c7177" />
+    <ns0:path d="M302 862C361 783 400 727 445 666 486 610 529 564 573 530 625 490 668 470 701 480 748 493 782 520 797 551 777 578 750 602 719 624 671 660 620 689 566 724 492 774 415 830 358 862Z" fill="url(#covert)" />
+    <ns0:g opacity=".83">
+      <ns0:use href="#smallFeather" transform="translate(684 374) rotate(28) scale(1.1 1.1)" />
+      <ns0:use href="#smallFeather" transform="translate(703 355) rotate(25) scale(1.12)" />
+      <ns0:use href="#smallFeather" transform="translate(722 341) rotate(22) scale(1.15)" />
+      <ns0:use href="#smallFeather" transform="translate(741 333) rotate(19) scale(1.16 1.16)" />
+      <ns0:use href="#smallFeather" transform="translate(758 335) rotate(16) scale(1.15)" />
+      <ns0:use href="#smallFeather" transform="translate(774 345) rotate(13) scale(1.12 1.12)" />
+      <ns0:use href="#smallFeather" transform="translate(786 368) rotate(10) scale(1.05 1.05)" />
+      <ns0:use href="#smallFeather" transform="translate(794 384) rotate(6)" />
+      <ns0:use href="#smallFeather" transform="translate(799 400) rotate(1) scale(.95)" />
+      <ns0:use href="#smallFeather" transform="translate(618 370) rotate(22) scale(1.2)" />
+      <ns0:use href="#smallFeather" transform="translate(643 362) rotate(21) scale(1.22 1.22)" />
+      <ns0:use href="#smallFeather" transform="translate(669 353) rotate(20) scale(1.25 1.25)" />
+      <ns0:use href="#smallFeather" transform="translate(694 344) rotate(18) scale(1.27 1.27)" />
+      <ns0:use href="#smallFeather" transform="translate(717 337) rotate(16) scale(1.28 1.28)" />
+      <ns0:use href="#smallFeather" transform="translate(735 337) rotate(13) scale(1.27 1.27)" />
+      <ns0:use href="#smallFeather" transform="translate(755 342) rotate(11) scale(1.25)" />
+      <ns0:use href="#smallFeather" transform="translate(770 357) rotate(8) scale(1.2 1.2)" />
+      <ns0:use href="#smallFeather" transform="translate(780 370) rotate(4) scale(1.15)" />
+      <ns0:use href="#smallFeather" transform="translate(791 397) rotate(1)" />
+      <ns0:use href="#greenFeather" transform="translate(571 395) rotate(21) scale(1.2 1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(596 382) rotate(20) scale(1.25 1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(623 372) rotate(19) scale(1.28)" />
+      <ns0:use href="#greenFeather" transform="translate(650 363) rotate(18) scale(1.3 1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(675 354) rotate(16) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(699 349) rotate(14) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(718 345) rotate(11) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(739 350) rotate(9) scale(1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(758 361) rotate(6) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(773 382) rotate(3) scale(1.15 1.15)" />
+      <ns0:use href="#greenFeather" transform="translate(785 407) scale(1.05)" />
+      <ns0:use href="#greenFeather" transform="translate(541 407) rotate(20) scale(1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(570 395) rotate(20) scale(1.35 1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(596 387) rotate(19) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(623 382) rotate(18) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(647 375) rotate(16) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(670 369) rotate(14) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(691 362) rotate(12) scale(1.35 1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(716 363) rotate(11) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(737 369) rotate(9) scale(1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(757 383) rotate(7) scale(1.25 1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(768 407) rotate(4) scale(1.15)" />
+      <ns0:use href="#greenFeather" transform="translate(779 427) scale(1.05)" />
+      <ns0:use href="#goldFeather" transform="translate(507 437) rotate(17) scale(1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(537 421) rotate(17) scale(1.3 1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(567 413) rotate(17) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(595 404) rotate(16) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(620 397) rotate(15) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(646 390) rotate(14) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(672 384) rotate(13) scale(1.35)" />
+      <ns0:use href="#greenFeather" transform="translate(694 382) rotate(11) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(714 386) rotate(9) scale(1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(734 393) rotate(7) scale(1.28 1.28)" />
+      <ns0:use href="#greenFeather" transform="translate(751 420) rotate(5) scale(1.15)" />
+      <ns0:use href="#goldFeather" transform="translate(486 461) rotate(15) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(517 447) rotate(16) scale(1.3)" />
+      <ns0:use href="#greenFeather" transform="translate(545 438) rotate(16) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(569 431) rotate(15) scale(1.32 1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(596 424) rotate(15) scale(1.32 1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(620 418) rotate(14) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(644 410) rotate(13) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(665 404) rotate(11) scale(1.32)" />
+      <ns0:use href="#greenFeather" transform="translate(686 401) rotate(9) scale(1.3)" />
+      <ns0:use href="#goldFeather" transform="translate(705 416) rotate(7) scale(1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(723 431) rotate(5) scale(1.15)" />
+      <ns0:use href="#greenFeather" transform="translate(740 448) rotate(3) scale(1.1 1.1)" />
+      <ns0:use href="#goldFeather" transform="translate(503 493) rotate(15) scale(1.2 1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(529 478) rotate(16) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(554 467) rotate(16) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(577 457) rotate(15) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(601 447) rotate(14) scale(1.25 1.25)" />
+      <ns0:use href="#goldFeather" transform="translate(622 440) rotate(13) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(641 432) rotate(11) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(660 426) rotate(9) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(678 419) rotate(7) scale(1.25 1.25)" />
+      <ns0:use href="#goldFeather" transform="translate(693 427) rotate(4) scale(1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(708 434) rotate(1) scale(1.2)" />
+      <ns0:use href="#greenFeather" transform="translate(725 462) rotate(-2) scale(1.1)" />
+      <ns0:use href="#greenFeather" transform="translate(536 497) rotate(15) scale(1.25)" />
+      <ns0:use href="#goldFeather" transform="translate(558 485) rotate(15) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(578 473) rotate(14) scale(1.25 1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(599 461) rotate(13) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(618 450) rotate(11) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(633 442) rotate(8) scale(1.25 1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(649 434) rotate(5) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(663 430) rotate(2) scale(1.25 1.25)" />
+      <ns0:use href="#goldFeather" transform="translate(677 432) rotate(-1) scale(1.25)" />
+      <ns0:use href="#greenFeather" transform="translate(689 441) rotate(-4) scale(1.2)" />
+    </ns0:g>
+    <ns0:path d="M306 861C364 791 419 721 468 658 516 596 570 544 619 512 656 488 686 474 709 480" fill="none" stroke="#a8b0a0" stroke-width="2" opacity=".28" />
+    <ns0:path d="M323 862Q435 730 496 645 543 585 588 553" fill="none" stroke="#9aaba9" stroke-width="1" opacity=".45" />
+    <ns0:g fill="none" stroke-linecap="round">
+      <ns0:path d="M335 835 352 816M352 814 370 794M370 793 387 772M387 772 404 752M404 752 420 730M421 730 436 710M438 709 453 689M455 688 469 668M472 666 486 648M488 646 503 629M505 627 519 610M522 608 536 592M539 590 553 575M556 573 570 560M573 558 587 546M590 544 603 533M607 531 620 521M624 519 637 510M641 508 654 500M658 498 670 492" stroke="#a0b0a6" stroke-width="1" opacity=".38" />
+      <ns0:path d="M385 855 410 831M414 829 439 804M444 802 465 778M471 775 491 751M497 748 515 724M521 721 538 698M544 695 560 672M566 670 581 649M587 647 602 627M608 625 622 606M628 604 642 587M648 585 660 569M667 567 679 552M685 550 695 537M701 536 712 524M718 524 727 515" stroke="#b0b3a5" stroke-width="1" opacity=".25" />
+      <ns0:path d="M455 847 474 828M480 824 498 805M504 800 521 781M527 776 543 756M549 751 564 731M570 726 585 706M591 701 604 681M610 676 623 657M629 652 641 634M647 629 659 612M665 608 676 592M682 589 692 573M698 571 708 556M714 555 724 541M730 540 738 528M744 528 752 519" stroke="#a5a9a5" stroke-width="1" opacity=".25" />
+      <ns0:path d="M498 850 518 830M524 825 542 805M548 799 565 779M571 772 587 752M593 746 608 725M614 719 628 699M634 692 647 673M653 666 666 648M672 641 684 624M690 618 701 602M707 597 718 582M724 578 734 564M740 561 749 548M755 546 764 534" stroke="#a0a4a3" stroke-width="1" opacity=".2" />
+      <ns0:path d="M346 841 364 823M374 812 392 793M401 782 418 763M428 752 444 732M454 721 469 701M480 689 494 670M505 658 519 640M530 628 544 611M555 600 569 585M580 575 593 562" stroke="#c0b7a2" stroke-width="1" opacity=".22" />
+    </ns0:g>
+  </ns0:g>
+  <ns0:g id="foreground-leg">
+    <ns0:path d="M613 862C642 846 672 833 695 817 712 805 725 792 738 781 754 770 771 761 784 761L799 765 812 766C810 777 802 787 792 794 777 804 762 812 748 820 731 830 718 844 707 862Z" fill="url(#foot)" />
+    <ns0:path d="M614 862C640 847 665 836 687 823 701 814 714 802 725 793 714 811 698 827 683 841L662 862Z" fill="#777b5e" />
+    <ns0:path d="M698 862C713 844 725 828 743 815 762 803 782 794 796 781L811 768C808 781 797 793 783 802 765 813 747 823 735 836L717 862Z" fill="#1d2b13" />
+    <ns0:path d="M720 821C729 805 744 791 759 783 773 774 789 765 801 766L810 768C800 777 789 782 778 788 759 798 740 810 731 823Z" fill="#b4aa96" />
+    <ns0:path d="M724 820 730 809 738 805 735 814 742 803 750 799 747 807 756 796 764 792 760 801 770 790 777 787 774 794 783 785 789 781 787 788 796 777 802 773" fill="none" stroke="#d0c4ae" stroke-width="2" stroke-linecap="round" opacity=".6" />
+    <ns0:path d="M730 823Q759 801 792 786" fill="none" stroke="#5d6745" stroke-width="2" />
+    <ns0:path d="M747 784 751 789M754 780 759 785M762 776 766 781M770 772 774 777M778 768 782 773M786 765 789 770M794 764 796 768M801 765 803 768" fill="none" stroke="#6e6b58" stroke-width="1" />
+    <ns0:path d="M633 857 643 852M642 852 653 846M651 847 662 841M660 842 671 836M669 837 679 831M678 831 687 825M687 825 695 818M695 818 703 811" fill="none" stroke="#b2ac8e" stroke-width="1" opacity=".45" />
+    <ns0:path d="M666 862C675 849 687 838 697 830 704 824 713 820 719 821 715 831 705 839 698 848L690 862Z" fill="#263b15" />
+    <ns0:path d="M680 856Q695 838 711 828" fill="none" stroke="#53663a" stroke-width="2" opacity=".5" />
+  </ns0:g>
+</ns0:svg>

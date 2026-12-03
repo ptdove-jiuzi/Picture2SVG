@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" width="1024.00" height="781.96" viewBox="0.00 121.02 1024.00 781.96">
+  <ns0:defs id="001_defs_8b9dc5">
+    <ns0:radialGradient id="backdrop" cx=".48" cy=".38" r=".8">
+      <ns0:stop stop-color="#d0d0ce" />
+      <ns0:stop offset="1" stop-color="#c5c5c5" />
+    </ns0:radialGradient>
+    <ns0:radialGradient id="groundShade">
+      <ns0:stop stop-color="#24242a" stop-opacity=".65" />
+      <ns0:stop offset=".5" stop-color="#414149" stop-opacity=".3" />
+      <ns0:stop offset="1" stop-color="#77777c" stop-opacity="0" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="tailBlue" x1="0" y1="0" x2="1" y2=".6">
+      <ns0:stop stop-color="#142b65" />
+      <ns0:stop offset=".4" stop-color="#224a96" />
+      <ns0:stop offset=".7" stop-color="#2d5ba7" />
+      <ns0:stop offset="1" stop-color="#142b62" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="tailLight" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#447cc0" />
+      <ns0:stop offset=".45" stop-color="#2c5aa7" />
+      <ns0:stop offset="1" stop-color="#172d64" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="hairBlue" cx=".42" cy=".25" r=".85">
+      <ns0:stop stop-color="#2b52a2" />
+      <ns0:stop offset=".45" stop-color="#23488f" />
+      <ns0:stop offset=".8" stop-color="#1d397b" />
+      <ns0:stop offset="1" stop-color="#142759" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="fringeBlue" x1="0" y1="0" x2="1" y2=".5">
+      <ns0:stop stop-color="#1b3477" />
+      <ns0:stop offset=".4" stop-color="#2b50a0" />
+      <ns0:stop offset=".7" stop-color="#254a99" />
+      <ns0:stop offset="1" stop-color="#1b3679" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="ribbonBlue" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#4b9cd8" />
+      <ns0:stop offset=".5" stop-color="#3b92d0" />
+      <ns0:stop offset="1" stop-color="#2873b6" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="skin" cx=".45" cy=".35" r=".75">
+      <ns0:stop stop-color="#f3e8dc" />
+      <ns0:stop offset=".65" stop-color="#e9d9c8" />
+      <ns0:stop offset="1" stop-color="#c3b5a7" />
+    </ns0:radialGradient>
+    <ns0:radialGradient id="blush">
+      <ns0:stop stop-color="#d9a99e" stop-opacity=".32" />
+      <ns0:stop offset="1" stop-color="#e8c9b6" stop-opacity="0" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="whiteFabric" x1="0" y1="0" x2=".8" y2="1">
+      <ns0:stop stop-color="#faf8f5" />
+      <ns0:stop offset=".4" stop-color="#eae7e5" />
+      <ns0:stop offset=".7" stop-color="#d2ced0" />
+      <ns0:stop offset="1" stop-color="#f1eeeb" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="apronShade" cx=".45" cy=".35" r=".8">
+      <ns0:stop stop-color="#f8f6f4" />
+      <ns0:stop offset=".6" stop-color="#eeebea" />
+      <ns0:stop offset="1" stop-color="#d3cfd0" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="navyCloth" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#26365e" />
+      <ns0:stop offset=".45" stop-color="#172444" />
+      <ns0:stop offset="1" stop-color="#0c152c" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="shoe" x1="0" y1="0" x2=".6" y2="1">
+      <ns0:stop stop-color="#5a6278" />
+      <ns0:stop offset=".25" stop-color="#303c56" />
+      <ns0:stop offset=".65" stop-color="#252f45" />
+      <ns0:stop offset="1" stop-color="#171e2c" />
+    </ns0:linearGradient>
+    <ns0:linearGradient id="shoeShine" x1="0" y1="0" x2="0" y2="1">
+      <ns0:stop stop-color="#c5cbd7" stop-opacity=".8" />
+      <ns0:stop offset="1" stop-color="#7b859b" stop-opacity="0" />
+    </ns0:linearGradient>
+    <ns0:radialGradient id="eyeBlue" cx=".45" cy=".35" r=".8">
+      <ns0:stop stop-color="#3d5dcc" />
+      <ns0:stop offset=".5" stop-color="#2547b0" />
+      <ns0:stop offset="1" stop-color="#0c1c56" />
+    </ns0:radialGradient>
+    <ns0:linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <ns0:stop stop-color="#d4b57c" />
+      <ns0:stop offset=".5" stop-color="#9c7747" />
+      <ns0:stop offset="1" stop-color="#d8b67d" />
+    </ns0:linearGradient>
+    <ns0:pattern id="clothWeave" width="6" height="6" patternUnits="userSpaceOnUse" x="0" y="121">
+      <ns0:path d="M1 0 0 3M3 2 3 5M6 4 5 6" stroke="#8b9dc5" stroke-width="1" opacity=".18" />
+      <ns0:path d="M1 3 2 1M4 6 5 4" stroke="#071638" stroke-width="1" opacity=".2" />
+    </ns0:pattern>
+    <ns0:pattern id="eyeWeave" width="4" height="3" patternUnits="userSpaceOnUse" x="0" y="121">
+      <ns0:path d="M0 1H4M0 3H4" stroke="#8aa5f0" stroke-width="1" opacity=".5" />
+      <ns0:path d="M1 0V3M3 0V3" stroke="#0d1b51" stroke-width="1" opacity=".6" />
+    </ns0:pattern>
+    <ns0:pattern id="linen" width="5" height="5" patternUnits="userSpaceOnUse" x="0" y="121">
+      <ns0:path d="M1 0V5M3 0V5" stroke="#a9a5a8" stroke-width="1" opacity=".18" />
+      <ns0:path d="M0 2H5" stroke="#fff" stroke-width="1" opacity=".4" />
+    </ns0:pattern>
+    <ns0:pattern id="ribbonStitch" width="20" height="11" patternUnits="userSpaceOnUse" x="0" y="121">
+      <ns0:path d="M0 8 6 3 12 8 17 3M3 2 8 9 14 2 20 8" fill="none" stroke="#b08b5c" stroke-width="1" opacity=".7" />
+    </ns0:pattern>
+    <ns0:g id="ruffleFold">
+      <ns0:path d="M0 121C-6 111-12 94-8 82Q-3 76 3 79 9 77 13 83 17 101 11 121Z" fill="url(#whiteFabric)" stroke="#d4d1d3" stroke-width="1" />
+      <ns0:path d="M-3 84Q0 101 3 117M5 82Q9 99 7 116" fill="none" stroke="#fff" stroke-width="2" opacity=".55" />
+    </ns0:g>
+    <ns0:g id="button">
+      <ns0:circle r="4" fill="#b8a58a" stroke="#d0b48a" stroke-width="1" cy="121" />
+      <ns0:circle r="3" fill="#27324c" cy="121" />
+      <ns0:path d="M-2 119Q0 118 2 120" stroke="#7c8195" stroke-width="1" fill="none" />
+    </ns0:g>
+    <ns0:g id="shoeFlourish">
+      <ns0:path d="M0 121C-7 115-9 105-6 100Q-2 96 0 103L3 111C3 99 8 94 11 96Q15 100 9 108L5 117C15 109 20 111 19 116Q16 121 7 124L8 131Q3 136 0 129Z" fill="#1b2b4d" stroke="#b38c59" stroke-width="1" />
+      <ns0:path d="M-3 105 2 118M9 101 4 116M15 115 6 120" fill="none" stroke="#6b7d9d" stroke-width="1" />
+    </ns0:g>
+  </ns0:defs>
+  <ns0:g id="background">
+    <ns0:path d="M0 121H1024V903H0Z" fill="url(#backdrop)" />
+  </ns0:g>
+  <ns0:g id="ground-shadow">
+    <ns0:ellipse cx="503" cy="806" rx="305" ry="74" fill="url(#groundShade)" />
+    <ns0:ellipse cx="503" cy="821" rx="186" ry="37" fill="url(#groundShade)" />
+  </ns0:g>
+  <ns0:g id="sweeping-tail">
+    <ns0:path d="M674 704C724 696 755 671 783 641 794 630 800 620 806 612 782 596 770 567 777 541 783 518 796 513 811 526 836 546 854 573 848 607 871 591 899 594 930 599 951 602 959 608 947 625 922 660 881 666 841 657 832 699 800 736 759 753 732 765 699 768 672 759Z" fill="url(#tailBlue)" />
+    <ns0:path d="M806 612C782 596 770 567 777 541 783 518 796 513 811 526 836 546 854 573 848 607 830 620 817 624 806 612Z" fill="url(#tailLight)" />
+    <ns0:path d="M841 657C831 648 823 636 821 624 856 602 893 592 930 599 951 602 959 608 947 625 922 660 881 666 841 657Z" fill="url(#tailLight)" />
+    <ns0:path d="M674 704C724 696 755 671 783 641L806 612C782 596 770 567 777 541 783 518 796 513 811 526 836 546 854 573 848 607 871 591 899 594 930 599 951 602 959 608 947 625 922 660 881 666 841 657 832 699 800 736 759 753 732 765 699 768 672 759Z" fill="url(#clothWeave)" />
+    <ns0:path d="M801 529C788 547 789 580 806 599M823 629C860 611 899 605 934 610M835 655C809 695 771 733 719 746" fill="none" stroke="#5277b6" stroke-width="2" opacity=".3" />
+  </ns0:g>
+  <ns0:g id="back-hair">
+    <ns0:path d="M317 356C288 377 281 421 270 460 259 500 230 530 230 566 227 600 241 628 263 644 276 655 270 666 254 670 247 676 265 678 279 672 303 661 311 636 311 612 340 628 369 614 381 589L401 439Z" fill="url(#tailBlue)" />
+    <ns0:path d="M683 358C719 381 724 424 736 460 749 501 777 532 777 567 779 600 763 628 742 644 730 655 735 666 753 671 760 676 744 678 730 672 707 660 697 636 697 612 667 628 637 614 625 589L607 439Z" fill="url(#tailBlue)" />
+    <ns0:path d="M267 527C238 556 231 592 251 618 260 631 271 636 271 650 288 636 279 615 275 602 265 580 269 556 276 538Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M288 562C280 588 286 605 300 625 311 638 306 655 295 666 320 658 332 638 323 616 311 594 305 579 306 561Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M742 524C768 552 780 591 762 618 752 631 742 637 742 650 724 636 732 615 738 601 748 579 742 556 732 538Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M723 560C730 585 724 605 713 624 701 638 707 655 716 666 693 658 684 638 693 616 704 594 710 579 707 561Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M317 356C288 377 281 421 270 460 259 500 230 530 230 566 227 600 241 628 263 644 276 655 270 666 254 670 247 676 265 678 279 672 303 661 311 636 311 612 340 628 369 614 381 589L401 439ZM683 358C719 381 724 424 736 460 749 501 777 532 777 567 779 600 763 628 742 644 730 655 735 666 753 671 760 676 744 678 730 672 707 660 697 636 697 612 667 628 637 614 625 589L607 439Z" fill="url(#clothWeave)" />
+  </ns0:g>
+  <ns0:g id="maid-headdress">
+    <ns0:path d="M300 320Q300 297 311 281 305 261 323 253 321 230 341 226 346 202 369 192 384 180 399 188 410 162 433 161 450 145 470 156 474 142 497 148 521 145 532 161 549 148 564 166 581 164 593 182 616 177 627 203 650 204 658 227 678 226 684 250 700 254 698 276 713 288 704 310L700 343 675 364 321 364Z" fill="url(#whiteFabric)" />
+    <ns0:use href="#ruffleFold" transform="translate(253 239) rotate(-48) scale(.85)" />
+    <ns0:use href="#ruffleFold" transform="translate(272 199) rotate(-35) scale(.9 .9)" />
+    <ns0:use href="#ruffleFold" transform="translate(300 164) rotate(-25) scale(.95)" />
+    <ns0:use href="#ruffleFold" transform="translate(324 131) rotate(-20)" />
+    <ns0:use href="#ruffleFold" transform="translate(360 108) rotate(-13)" />
+    <ns0:use href="#ruffleFold" transform="translate(420 90) rotate(2)" />
+    <ns0:use href="#ruffleFold" transform="translate(476 85) rotate(15)" />
+    <ns0:use href="#ruffleFold" transform="translate(496 75) rotate(8)" />
+    <ns0:use href="#ruffleFold" transform="translate(529 80) rotate(12)" />
+    <ns0:use href="#ruffleFold" transform="translate(572 91) rotate(20)" />
+    <ns0:use href="#ruffleFold" transform="translate(609 105) rotate(24)" />
+    <ns0:use href="#ruffleFold" transform="translate(646 121) rotate(30)" />
+    <ns0:use href="#ruffleFold" transform="translate(678 140) rotate(35)" />
+    <ns0:use href="#ruffleFold" transform="translate(708 165) rotate(40)" />
+    <ns0:use href="#ruffleFold" transform="translate(736 195) rotate(47)" />
+    <ns0:use href="#ruffleFold" transform="translate(756 225) rotate(53)" />
+    <ns0:use href="#ruffleFold" transform="translate(771 262) rotate(61)" />
+    <ns0:path d="M317 331C323 269 375 211 444 197 515 177 591 201 637 247 666 276 681 309 685 340" fill="none" stroke="#f8f6f3" stroke-width="7" />
+    <ns0:path d="M318 332C327 268 375 215 445 201 515 183 586 204 633 250 661 278 676 311 680 340" fill="none" stroke="#c9c7ce" stroke-width="2" />
+  </ns0:g>
+  <ns0:g id="side-bows">
+    <ns0:path d="M314 357C294 346 276 363 273 397 262 422 241 434 228 448 216 462 233 469 253 471 274 474 294 466 316 454L329 385Z" fill="url(#tailBlue)" />
+    <ns0:path d="M683 357C705 349 721 367 724 398 736 423 759 436 774 450 787 464 771 471 749 471 727 472 705 464 683 453L670 385Z" fill="url(#tailBlue)" />
+    <ns0:path d="M228 456C244 467 271 467 299 456L318 447 320 463C310 471 303 481 292 477L283 473C273 482 265 480 257 474 244 476 233 469 228 464Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M684 447C713 462 748 471 776 457L773 465C761 475 749 474 742 471 733 481 724 480 718 474 707 481 695 477 684 465Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M314 357C294 346 276 363 273 397 262 422 241 434 228 448 216 462 233 469 253 471 274 474 294 466 316 454L329 385ZM683 357C705 349 721 367 724 398 736 423 759 436 774 450 787 464 771 471 749 471 727 472 705 464 683 453L670 385Z" fill="url(#clothWeave)" />
+  </ns0:g>
+  <ns0:g id="hair-ribbons">
+    <ns0:path d="M313 327C302 317 294 322 293 332 287 340 294 349 303 349 299 360 307 364 315 358L323 338Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M312 329C312 315 303 305 298 314 293 321 300 328 306 331 294 329 289 337 296 342 301 346 309 339 312 335Z" fill="url(#ribbonBlue)" stroke="#71b7e1" stroke-width="2" />
+    <ns0:path d="M316 336C329 329 333 339 327 348 323 353 317 350 313 345Z" fill="#4a9dd5" />
+    <ns0:path d="M684 329C696 319 705 326 706 336 709 346 701 352 692 351 697 361 689 364 682 357L677 340Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M688 332C689 319 700 319 702 329 705 337 697 343 692 340 698 346 696 354 689 352 682 349 683 340 688 332Z" fill="url(#ribbonBlue)" stroke="#6bb6df" stroke-width="2" />
+    <ns0:path d="M689 338C679 330 674 338 679 346 683 352 687 346 689 343Z" fill="#4b9bd3" />
+  </ns0:g>
+  <ns0:g id="legs">
+    <ns0:path d="M345 722C344 753 352 783 373 806L452 803C466 774 459 751 448 730Z" fill="url(#skin)" />
+    <ns0:path d="M561 730C550 753 544 779 553 804L632 806C654 783 662 753 655 726Z" fill="url(#skin)" />
+    <ns0:path d="M345 722C344 753 352 783 373 806L452 803C466 774 459 751 448 730ZM561 730C550 753 544 779 553 804L632 806C654 783 662 753 655 726Z" fill="url(#linen)" />
+  </ns0:g>
+  <ns0:g id="dress-body">
+    <ns0:path d="M427 514C412 544 394 570 375 591 349 625 318 666 299 701 291 716 294 730 305 738 347 756 414 762 500 783 576 769 650 753 702 737 714 730 709 714 699 700 678 665 651 625 625 590 607 567 591 540 579 515Z" fill="url(#navyCloth)" />
+    <ns0:path d="M427 514C412 544 394 570 375 591 349 625 318 666 299 701 291 716 294 730 305 738 347 756 414 762 500 783 576 769 650 753 702 737 714 730 709 714 699 700 678 665 651 625 625 590 607 567 591 540 579 515Z" fill="url(#clothWeave)" />
+    <ns0:path d="M453 538C439 562 434 585 436 608L449 614C445 585 452 561 463 543ZM550 538C563 561 567 585 564 609L553 614C557 585 551 561 540 543Z" fill="url(#navyCloth)" />
+    <ns0:path d="M305 706C346 684 399 708 442 730 463 742 481 753 502 756 524 753 544 741 565 730 608 708 660 685 701 707L707 724C660 707 612 727 571 747 544 759 521 771 502 773 480 769 457 759 433 747 390 726 347 708 300 725Z" fill="#1b2b50" />
+    <ns0:path d="M305 706C346 684 399 708 442 730 463 742 481 753 502 756 524 753 544 741 565 730 608 708 660 685 701 707L707 724C660 707 612 727 571 747 544 759 521 771 502 773 480 769 457 759 433 747 390 726 347 708 300 725Z" fill="url(#clothWeave)" />
+    <ns0:path d="M305 706C346 684 399 708 442 730 463 742 481 753 502 756 524 753 544 741 565 730 608 708 660 685 701 707L702 714C657 695 610 716 568 736 544 748 523 760 502 763 480 759 459 748 439 737 396 716 346 695 303 715Z" fill="url(#ribbonStitch)" />
+    <ns0:path d="M302 724C353 695 403 727 445 748 468 759 486 769 502 772 519 769 540 759 561 748 607 725 660 699 705 723" fill="none" stroke="#b18a56" stroke-width="1" stroke-dasharray="3 2" />
+  </ns0:g>
+  <ns0:g id="sleeves">
+    <ns0:path d="M429 543C410 543 393 559 374 573 351 580 325 580 314 596 305 610 311 624 299 635L329 672C353 663 375 642 390 623 410 612 427 594 436 573Z" fill="url(#navyCloth)" />
+    <ns0:path d="M581 543C601 543 617 559 637 573 660 580 685 580 698 596 707 610 701 624 713 635L684 672C660 663 637 642 623 623 602 612 585 594 576 573Z" fill="url(#navyCloth)" />
+    <ns0:path d="M429 543C410 543 393 559 374 573 351 580 325 580 314 596 305 610 311 624 299 635L329 672C353 663 375 642 390 623 410 612 427 594 436 573ZM581 543C601 543 617 559 637 573 660 580 685 580 698 596 707 610 701 624 713 635L684 672C660 663 637 642 623 623 602 612 585 594 576 573Z" fill="url(#clothWeave)" />
+    <ns0:path d="M312 618C327 621 350 646 356 662L332 688C317 677 302 661 292 644Z" fill="url(#navyCloth)" />
+    <ns0:path d="M701 618C686 621 663 646 657 662L681 688C696 677 711 661 721 644Z" fill="url(#navyCloth)" />
+    <ns0:path d="M312 618C327 621 350 646 356 662L332 688C317 677 302 661 292 644ZM701 618C686 621 663 646 657 662L681 688C696 677 711 661 721 644Z" fill="url(#clothWeave)" />
+    <ns0:path d="M311 618C328 627 344 644 356 662M701 618C684 627 667 644 657 662" fill="none" stroke="url(#gold)" stroke-width="1" />
+    <ns0:path d="M300 631C311 631 319 639 323 646 334 649 335 657 340 664 346 671 344 682 338 688L329 687C331 678 324 673 321 667 312 665 311 658 305 654 298 653 294 646 288 642 281 635 284 628 291 631Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M719 631C707 631 699 639 695 646 684 649 684 657 678 664 672 671 674 682 680 688L689 687C687 678 694 673 697 667 706 665 707 658 713 654 720 653 724 646 730 642 736 635 734 628 726 631Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M293 637 302 641 307 651M311 648 317 657 324 660M325 665 332 672 335 681M726 637 717 641 712 651M707 648 701 657 694 660M692 665 685 672 683 681" fill="none" stroke="#bdbac0" stroke-width="2" opacity=".55" />
+  </ns0:g>
+  <ns0:g id="hands">
+    <ns0:path d="M291 646C282 655 270 668 272 683 273 697 284 702 298 697 311 693 323 684 329 674 318 666 305 653 291 646Z" fill="url(#skin)" />
+    <ns0:path d="M719 646C728 655 739 668 737 683 736 697 725 702 711 697 698 693 687 684 680 674 691 666 705 653 719 646Z" fill="url(#skin)" />
+    <ns0:path d="M291 646C282 655 270 668 272 683 273 697 284 702 298 697 311 693 323 684 329 674 318 666 305 653 291 646ZM719 646C728 655 739 668 737 683 736 697 725 702 711 697 698 693 687 684 680 674 691 666 705 653 719 646Z" fill="url(#linen)" />
+    <ns0:path d="M281 678Q288 684 300 684M726 678Q719 684 707 684" fill="none" stroke="#cbb8a5" stroke-width="1" opacity=".5" />
+  </ns0:g>
+  <ns0:g id="neck-and-collar">
+    <ns0:path d="M457 503 457 538Q502 562 549 538L550 502Z" fill="url(#skin)" />
+    <ns0:path d="M422 509C415 521 416 538 422 549 413 558 419 570 423 575 416 587 423 599 432 603 439 605 445 597 443 588L439 561 440 532Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M581 509C589 521 588 538 582 549 590 558 585 570 580 575 587 587 580 599 572 603 564 605 558 597 561 588L564 561 563 532Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M428 519Q422 533 431 545 422 556 431 567 424 579 433 591M576 519Q582 533 573 545 582 556 573 567 580 579 571 591" fill="none" stroke="#c8c4c7" stroke-width="2" />
+    <ns0:path d="M451 517Q502 545 555 517L560 533Q503 566 446 533Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M457 538Q502 562 549 538L555 597Q502 625 451 597Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M457 538Q502 562 549 538L555 597Q502 625 451 597Z" fill="url(#linen)" />
+    <ns0:path d="M495 554 495 608M515 554 515 608" stroke="#b9b4b6" stroke-width="1" fill="none" />
+    <ns0:use href="#button" x="502" y="446" />
+    <ns0:use href="#button" x="502" y="463" />
+    <ns0:use href="#button" x="502" y="480" />
+  </ns0:g>
+  <ns0:g id="collar-bow">
+    <ns0:path d="M497 538C486 529 473 524 468 524 463 522 463 529 464 538L465 556Q467 561 475 557L494 550Z" fill="url(#navyCloth)" stroke="#0c152c" stroke-width="1" />
+    <ns0:path d="M507 538C519 529 532 524 538 524 542 523 542 530 541 538L540 556Q538 561 531 557L509 550Z" fill="url(#navyCloth)" stroke="#0c152c" stroke-width="1" />
+    <ns0:path d="M494 548 466 563 483 578 497 555 515 579 538 565 510 548Z" fill="url(#navyCloth)" stroke="#0c152c" stroke-width="1" />
+    <ns0:path d="M468 527 492 540M468 555 492 544M537 528 512 540M537 555 513 544M472 564 486 573M532 564 518 573" fill="none" stroke="#4b5775" stroke-width="1" opacity=".5" />
+    <ns0:ellipse cx="502" cy="540" rx="10" ry="13" fill="url(#gold)" stroke="#0b1b37" stroke-width="1" />
+    <ns0:ellipse cx="502" cy="539" rx="8" ry="11" fill="#0877b7" stroke="#d3b780" stroke-width="1" />
+    <ns0:path d="M498 532Q502 529 504 533" fill="none" stroke="#a4e0f5" stroke-width="2" />
+    <ns0:ellipse cx="503" cy="539" rx="2" ry="3" fill="#d7eef0" />
+  </ns0:g>
+  <ns0:g id="apron">
+    <ns0:path d="M422 614C410 612 404 623 404 631 398 635 398 644 401 650 393 657 397 667 401 672 399 683 405 690 412 693 413 706 422 711 430 711 435 724 445 727 454 724 460 737 471 737 480 732 486 742 497 740 503 734 512 741 523 737 527 731 538 736 548 729 550 723 561 725 570 718 572 711 584 710 589 701 589 694 601 690 604 680 602 672 612 663 612 653 607 647 612 637 606 626 599 625 596 614 586 608 579 612L566 624 434 625Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M435 624C422 636 418 655 424 673 431 692 463 711 502 713 540 715 575 695 585 674 593 655 585 635 572 624Z" fill="url(#apronShade)" stroke="#d8d3d3" stroke-width="2" />
+    <ns0:path d="M435 624C422 636 418 655 424 673 431 692 463 711 502 713 540 715 575 695 585 674 593 655 585 635 572 624Z" fill="url(#linen)" />
+    <ns0:path d="M433 631C422 651 427 673 445 687 463 702 486 708 503 708 535 709 561 695 575 675 585 660 582 643 574 632" fill="none" stroke="#fff" stroke-width="2" opacity=".7" />
+    <ns0:path d="M412 624 423 635M405 637 419 644M401 653 418 655M404 670 422 666M412 686 428 678M426 702 439 689M443 718 452 700M463 728 468 707M483 732 486 713M503 733 503 714M523 730 521 712M544 723 538 706M563 713 553 698M581 698 567 687M596 682 580 673M604 663 588 660M602 644 587 649M593 625 581 637" fill="none" stroke="#c7c2c5" stroke-width="2" opacity=".45" />
+    <ns0:path d="M445 597Q502 614 561 597L571 617C561 632 463 640 439 620Z" fill="url(#navyCloth)" />
+    <ns0:path d="M445 597Q502 614 561 597L571 617C561 632 463 640 439 620Z" fill="url(#clothWeave)" />
+    <ns0:use href="#button" x="474" y="493" />
+    <ns0:use href="#button" x="474" y="503" />
+    <ns0:use href="#button" x="532" y="493" />
+    <ns0:use href="#button" x="532" y="503" />
+    <ns0:path d="M520 665C531 663 538 670 544 672 550 672 553 667 550 663 547 659 550 658 554 661 558 666 561 663 565 661 570 659 568 667 564 670 561 674 561 679 556 683 546 693 527 697 517 692 505 687 507 674 515 668Z" fill="#2b65b4" stroke="#153d7b" stroke-width="2" />
+    <ns0:path d="M515 689Q532 685 550 688 537 695 523 693Z" fill="#f1f0e9" />
+    <ns0:path d="M513 684Q533 681 556 683" fill="none" stroke="#1e4c8a" stroke-width="1" />
+    <ns0:circle cx="515" cy="683" r="1" fill="#1b3d6c" />
+    <ns0:circle cx="521" cy="677" r="1" fill="#1b3d6c" />
+    <ns0:path d="M521 665 519 660M526 664 527 659" stroke="#2e5c98" stroke-width="2" fill="none" />
+    <ns0:circle cx="519" cy="660" r="2" fill="#2e5c98" />
+    <ns0:circle cx="527" cy="659" r="2" fill="#2e5c98" />
+  </ns0:g>
+  <ns0:g id="shoes">
+    <ns0:path d="M369 780C378 764 404 756 428 763 452 768 468 785 465 806 463 831 446 849 419 849 391 849 374 835 371 815Z" fill="url(#shoe)" stroke="#1b2337" stroke-width="2" />
+    <ns0:path d="M531 787C538 768 561 759 585 765 610 770 625 787 622 811 620 836 604 849 577 849 550 849 532 833 529 812Z" fill="url(#shoe)" stroke="#1b2337" stroke-width="2" />
+    <ns0:path d="M374 790C381 774 404 767 425 771 445 775 458 788 460 800 449 786 434 780 417 780 399 779 384 784 374 795Z" fill="#b4b8c5" />
+    <ns0:path d="M534 794C542 777 562 770 583 774 602 777 615 788 618 801 605 787 591 782 575 782 558 781 544 786 534 798Z" fill="#b4b8c5" />
+    <ns0:path d="M375 803C383 786 404 782 423 786 443 789 457 801 458 812 457 836 441 846 419 846 394 846 378 833 376 817Z" fill="url(#shoe)" stroke="#1c263b" stroke-width="2" />
+    <ns0:path d="M532 807C538 792 558 786 579 788 599 791 614 803 616 815 614 837 600 846 579 846 554 846 538 834 534 819Z" fill="url(#shoe)" stroke="#1c263b" stroke-width="2" />
+    <ns0:path d="M381 802C391 790 407 788 422 791 436 794 447 800 452 808 436 800 423 797 410 798 397 797 387 800 381 805Z" fill="url(#shoeShine)" />
+    <ns0:path d="M538 806C547 794 562 791 578 794 592 795 603 802 609 810 595 803 581 800 568 800 556 800 545 803 538 809Z" fill="url(#shoeShine)" />
+    <ns0:path d="M375 800C370 793 369 785 374 781 378 777 381 783 381 788 385 779 389 773 393 775 398 778 388 788 383 796L376 809Z" fill="#b78b54" stroke="#d0a56d" stroke-width="1" />
+    <ns0:path d="M375 796C364 790 363 784 367 782 371 780 375 786 377 790Z" fill="#233454" stroke="#c6a06b" stroke-width="1" />
+    <ns0:path d="M613 800C619 793 622 785 618 782 614 779 611 785 611 789 607 780 602 774 599 777 596 780 604 790 609 796L617 810Z" fill="#b78b54" stroke="#d0a56d" stroke-width="1" />
+    <ns0:path d="M620 797C630 792 633 785 629 782 625 780 621 786 620 790Z" fill="#233454" stroke="#c6a06b" stroke-width="1" />
+    <ns0:path d="M374 816C375 833 391 847 414 847M615 819C613 836 598 847 581 847" fill="none" stroke="#536078" stroke-width="1" opacity=".5" />
+  </ns0:g>
+  <ns0:g id="skirt-ruffles">
+    <ns0:path d="M294 725C308 720 317 725 328 723 343 717 356 724 367 725 382 722 395 730 407 731 421 727 433 736 443 740 457 738 468 748 480 752 492 752 503 760 515 758 529 753 540 749 552 748 565 737 576 737 589 735 602 726 613 728 625 729 639 724 651 729 663 731 678 726 689 733 701 731 715 727 725 733 736 737 742 748 735 757 725 763 719 773 708 778 695 777 683 788 668 783 657 779 644 785 631 779 620 773 607 776 596 769 585 766 572 771 561 766 550 771 538 783 527 786 515 783 503 798 486 800 474 788 461 787 451 777 440 771 428 774 416 765 405 764 392 770 381 761 369 759 357 767 343 762 333 758 322 766 309 759 300 752 288 748 285 735 294 725Z" fill="url(#whiteFabric)" />
+    <ns0:path d="M299 730Q312 726 323 733L315 747Q303 746 299 730ZM329 728Q343 724 355 732L346 747Q335 744 329 728ZM362 730Q375 727 387 736L380 750Q369 748 362 730ZM395 737Q409 733 420 742L414 755Q403 753 395 737ZM428 746Q440 742 451 752L445 765Q434 762 428 746ZM460 756Q471 753 482 764L476 777Q465 771 460 756ZM492 765Q503 765 513 769L510 784Q499 786 492 778ZM521 768Q533 757 544 759L544 773Q532 783 523 779ZM554 753Q566 744 577 745L581 759Q568 765 559 762ZM589 741Q601 734 613 739L618 753Q606 759 596 753ZM624 736Q637 731 649 739L655 753Q642 759 631 751ZM661 740Q674 733 686 742L692 755Q680 763 670 755ZM697 741Q712 735 725 745L719 759Q707 762 700 753Z" fill="#c9c5c8" opacity=".6" />
+    <ns0:path d="M294 725C308 720 317 725 328 723 343 717 356 724 367 725 382 722 395 730 407 731 421 727 433 736 443 740 457 738 468 748 480 752 492 752 503 760 515 758 529 753 540 749 552 748 565 737 576 737 589 735 602 726 613 728 625 729 639 724 651 729 663 731 678 726 689 733 701 731 715 727 725 733 736 737 742 748 735 757 725 763 719 773 708 778 695 777 683 788 668 783 657 779 644 785 631 779 620 773 607 776 596 769 585 766 572 771 561 766 550 771 538 783 527 786 515 783 503 798 486 800 474 788 461 787 451 777 440 771 428 774 416 765 405 764 392 770 381 761 369 759 357 767 343 762 333 758 322 766 309 759 300 752 288 748 285 735 294 725Z" fill="url(#linen)" />
+  </ns0:g>
+  <ns0:g id="face">
+    <ns0:path d="M421 341C401 370 388 404 387 435 383 471 400 498 428 512 457 526 481 529 503 529 529 528 556 522 581 509 609 494 622 468 620 437 618 402 602 370 581 341 532 318 471 318 421 341Z" fill="url(#skin)" />
+    <ns0:ellipse cx="430" cy="472" rx="37" ry="23" fill="url(#blush)" />
+    <ns0:ellipse cx="576" cy="472" rx="37" ry="23" fill="url(#blush)" />
+    <ns0:path d="M421 341C401 370 388 404 387 435 383 471 400 498 428 512 457 526 481 529 503 529 529 528 556 522 581 509 609 494 622 468 620 437 618 402 602 370 581 341 532 318 471 318 421 341Z" fill="url(#linen)" />
+  </ns0:g>
+  <ns0:g id="eyes-and-expression">
+    <ns0:path d="M429 403Q439 401 447 404M550 403Q558 401 567 403" stroke="#38302e" stroke-width="2" fill="none" stroke-linecap="round" />
+    <ns0:path d="M393 437C401 414 428 404 454 416 464 428 468 449 461 465 454 480 438 481 422 473 407 466 399 453 401 433Z" fill="#0c101b" />
+    <ns0:path d="M539 416C563 404 591 412 606 433L608 436 600 434C601 453 591 471 576 476 559 481 544 474 538 460 532 446 533 430 539 416Z" fill="#0c101b" />
+    <ns0:path d="M407 428C410 420 419 417 428 418 441 417 454 422 458 432 463 446 460 463 452 470 443 477 428 473 419 466 409 458 404 442 407 428Z" fill="url(#eyeBlue)" />
+    <ns0:path d="M543 427C550 418 562 416 573 418 585 419 593 424 596 434 598 448 592 464 582 470 571 477 557 474 549 466 540 457 538 439 543 427Z" fill="url(#eyeBlue)" />
+    <ns0:path d="M407 428C410 420 419 417 428 418 441 417 454 422 458 432 463 446 460 463 452 470 443 477 428 473 419 466 409 458 404 442 407 428ZM543 427C550 418 562 416 573 418 585 419 593 424 596 434 598 448 592 464 582 470 571 477 557 474 549 466 540 457 538 439 543 427Z" fill="url(#eyeWeave)" />
+    <ns0:path d="M393 437C401 414 428 404 454 416M539 416C563 404 591 412 606 433" fill="none" stroke="#11121b" stroke-width="4" stroke-linecap="round" />
+    <ns0:circle cx="410" cy="428" r="7" fill="#e6e6e2" stroke="#0b1020" stroke-width="2" />
+    <ns0:circle cx="547" cy="428" r="7" fill="#e6e6e2" stroke="#0b1020" stroke-width="2" />
+    <ns0:path d="M407 424Q410 422 413 425M544 424Q547 422 550 425" fill="none" stroke="#fff" stroke-width="2" opacity=".8" />
+    <ns0:path d="M486 488Q499 493 513 488" fill="none" stroke="#b98770" stroke-width="1" stroke-linecap="round" />
+    <ns0:path d="M492 492Q500 494 507 491" fill="none" stroke="#f5e5d5" stroke-width="1" />
+  </ns0:g>
+  <ns0:g id="hair-cap">
+    <ns0:path d="M312 445C301 406 310 343 329 301 352 247 395 212 451 202 491 193 532 195 573 207 630 225 666 266 682 323 695 369 691 416 683 452 661 477 639 486 610 489 609 454 596 417 580 388 571 373 565 362 561 354 556 387 546 418 535 439 514 442 493 439 477 432 462 411 445 382 427 355 407 384 395 416 386 445 362 469 334 473 312 445Z" fill="url(#hairBlue)" />
+    <ns0:path d="M312 445C301 406 310 343 329 301 352 247 395 212 451 202 491 193 532 195 573 207 630 225 666 266 682 323 695 369 691 416 683 452 661 477 639 486 610 489 609 454 596 417 580 388 571 373 565 362 561 354 556 387 546 418 535 439 514 442 493 439 477 432 462 411 445 382 427 355 407 384 395 416 386 445 362 469 334 473 312 445Z" fill="url(#clothWeave)" />
+    <ns0:path d="M453 221C407 233 379 273 369 323 363 358 367 401 381 435" fill="none" stroke="#0d2453" stroke-width="4" opacity=".65" />
+    <ns0:path d="M455 223C410 237 385 276 376 325 369 364 374 404 386 433" fill="none" stroke="#4b6db1" stroke-width="2" opacity=".35" />
+    <ns0:path d="M521 219C567 224 600 256 616 299 631 339 630 388 614 434" fill="none" stroke="#0c214f" stroke-width="4" opacity=".65" />
+    <ns0:path d="M524 220C568 228 596 259 612 300 625 340 625 387 613 428" fill="none" stroke="#4a6ab0" stroke-width="2" opacity=".3" />
+    <ns0:path d="M455 214C471 207 500 206 518 213 546 230 561 269 565 306 567 335 564 362 554 390 548 410 541 428 535 439L530 438C536 409 538 382 537 357 532 390 527 420 521 440 504 441 489 436 477 430 457 405 439 374 430 345 421 314 426 273 440 242Z" fill="url(#fringeBlue)" />
+    <ns0:path d="M455 214C471 207 500 206 518 213 546 230 561 269 565 306 567 335 564 362 554 390 548 410 541 428 535 439L530 438C536 409 538 382 537 357 532 390 527 420 521 440 504 441 489 436 477 430 457 405 439 374 430 345 421 314 426 273 440 242Z" fill="url(#clothWeave)" />
+    <ns0:path d="M490 212C469 230 454 266 449 299 443 336 451 375 466 405M497 213C514 237 527 275 532 308 538 357 530 399 522 433M505 214C531 236 548 273 554 310 559 339 552 369 544 393" fill="none" stroke="#4a6bb0" stroke-width="2" opacity=".22" />
+    <ns0:path d="M477 431Q499 439 520 439" fill="none" stroke="#5470b1" stroke-width="1" opacity=".5" />
+  </ns0:g>
+  <ns0:g id="temple-curls">
+    <ns0:path d="M404 212C393 201 398 183 407 172 419 159 437 161 454 166 474 172 493 183 497 201 489 206 486 201 483 198 468 186 451 180 436 183 421 185 410 196 404 212Z" fill="url(#fringeBlue)" />
+    <ns0:path d="M404 212C393 201 398 183 407 172 419 159 437 161 454 166 474 172 493 183 497 201 489 206 486 201 483 198 468 186 451 180 436 183 421 185 410 196 404 212Z" fill="url(#clothWeave)" />
+    <ns0:path d="M405 207C409 189 423 178 439 178 459 177 480 186 492 199" fill="none" stroke="#0c2453" stroke-width="3" opacity=".7" />
+  </ns0:g>
+  <ns0:g id="temple-trims">
+    <ns0:path d="M312 424 317 438 323 420 331 439 341 445 347 407C358 427 369 444 383 453L375 434C383 452 392 469 404 482L422 489C410 494 395 486 384 478 393 494 403 503 416 513 399 518 382 512 368 504 347 492 331 475 322 457 323 474 329 486 335 495 320 487 313 470 312 454Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M683 424 678 438 672 420 665 439 655 445 650 407C639 427 628 444 614 453L622 434C614 452 605 469 593 482L575 489C587 494 602 486 613 478 604 494 593 504 581 513 600 518 617 512 631 504 652 492 668 475 677 457 676 474 670 486 664 495 679 487 685 470 685 454Z" fill="url(#ribbonBlue)" />
+    <ns0:path d="M312 424 317 438 323 420 331 439 341 445 347 407C358 427 369 444 383 453L375 434C383 452 392 469 404 482L422 489C410 494 395 486 384 478 393 494 403 503 416 513 399 518 382 512 368 504 347 492 331 475 322 457 323 474 329 486 335 495 320 487 313 470 312 454ZM683 424 678 438 672 420 665 439 655 445 650 407C639 427 628 444 614 453L622 434C614 452 605 469 593 482L575 489C587 494 602 486 613 478 604 494 593 504 581 513 600 518 617 512 631 504 652 492 668 475 677 457 676 474 670 486 664 495 679 487 685 470 685 454Z" fill="url(#clothWeave)" />
+    <ns0:path d="M320 441Q335 481 369 500M675 441Q660 481 630 500" fill="none" stroke="#6cafe0" stroke-width="1" opacity=".35" />
+  </ns0:g>
+  <ns0:g id="forehead-ornament">
+    <ns0:path d="M490 202C485 189 470 181 454 180 433 177 415 185 410 204 417 193 432 187 446 188 463 188 477 194 490 202Z" fill="#1c3376" />
+    <ns0:path d="M492 201C487 189 472 183 457 182" fill="none" stroke="#3e5dab" stroke-width="2" opacity=".6" />
+  </ns0:g>
+</ns0:svg>
