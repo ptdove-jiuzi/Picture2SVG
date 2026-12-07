@@ -16,10 +16,13 @@ hidden = [
     "requests",
     "picture2svg.i18n",
     "picture2svg.ui.icons",
+    "picture2svg.ui.theme",
+    "picture2svg.ui.animations",
     "picture2svg.ui.download_bus",
     "picture2svg.core.env_manager",
     "picture2svg.core.env_discovery",
     "picture2svg.core.fast_download",
+    "picture2svg.core.updater",
     "picture2svg.core.hw_probe",
     "picture2svg.core.diagnostics",
 ]

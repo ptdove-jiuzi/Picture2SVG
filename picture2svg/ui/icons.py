@@ -167,13 +167,68 @@ def icon_globe(color: str = "#93C5FD") -> QIcon:
     return QIcon(pm)
 
 
+def icon_sun(color: str = "#F59E0B") -> QIcon:
+    pm, p = _canvas(20)
+    pen = QPen(QColor(color), 1.7, Qt.SolidLine, Qt.RoundCap)
+    p.setPen(pen)
+    p.setBrush(QColor(color))
+    p.drawEllipse(QPointF(10.0, 10.0), 3.3, 3.3)
+    import math
+    for i in range(8):
+        ang = i * math.pi / 4.0
+        p.drawLine(
+            QPointF(10.0 + math.cos(ang) * 5.6, 10.0 + math.sin(ang) * 5.6),
+            QPointF(10.0 + math.cos(ang) * 7.8, 10.0 + math.sin(ang) * 7.8),
+        )
+    p.end()
+    return QIcon(pm)
+
+
+def icon_moon(color: str = "#93C5FD") -> QIcon:
+    pm, p = _canvas(20)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(color))
+    outer = QPainterPath()
+    outer.addEllipse(QPointF(10.2, 10.0), 6.8, 6.8)
+    cut = QPainterPath()
+    cut.addEllipse(QPointF(13.2, 7.6), 5.6, 5.6)
+    p.drawPath(outer.subtracted(cut))
+    p.end()
+    return QIcon(pm)
+
+
+def icon_refresh(color: str = "#3B82F6") -> QIcon:
+    pm, p = _canvas(20)
+    pen = QPen(QColor(color), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    p.setPen(pen)
+    p.drawArc(QRectF(3.5, 3.5, 13.0, 13.0), 30 * 16, 290 * 16)
+    p.drawLine(QPointF(15.2, 4.2), QPointF(16.0, 8.0))
+    p.drawLine(QPointF(12.2, 7.8), QPointF(16.0, 8.0))
+    p.end()
+    return QIcon(pm)
+
+
+def icon_update(color: str = "#10B981") -> QIcon:
+    pm, p = _canvas(20)
+    pen = QPen(QColor(color), 1.8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+    p.setPen(pen)
+    p.drawEllipse(QPointF(10.0, 10.0), 7.2, 7.2)
+    p.drawLine(QPointF(10.0, 13.2), QPointF(10.0, 6.8))
+    p.drawLine(QPointF(7.2, 9.6), QPointF(10.0, 6.6))
+    p.drawLine(QPointF(12.8, 9.6), QPointF(10.0, 6.6))
+    p.end()
+    return QIcon(pm)
+
+
 def pixmap_eye(open_: bool) -> QPixmap:
+    from picture2svg.ui.theme import palette
+    pal = palette()
     pm = QPixmap(22, 18)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing, True)
     if open_:
-        pen = QPen(QColor("#38BDF8"), 1.7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        pen = QPen(QColor(pal["accent"]), 1.7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         p.setPen(pen)
         path = QPainterPath()
         path.moveTo(2.0, 9.0)
@@ -181,10 +236,10 @@ def pixmap_eye(open_: bool) -> QPixmap:
         path.quadTo(11.0, 15.8, 2.0, 9.0)
         p.drawPath(path)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#E0F2FE"))
+        p.setBrush(QColor(pal["accent_text"]))
         p.drawEllipse(QPointF(11.0, 9.0), 2.7, 2.7)
     else:
-        pen = QPen(QColor("#64748B"), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+        pen = QPen(QColor(pal["text_muted"]), 1.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         p.setPen(pen)
         path = QPainterPath()
         path.moveTo(2.5, 9.0)
@@ -196,22 +251,24 @@ def pixmap_eye(open_: bool) -> QPixmap:
 
 
 def pixmap_checkbox(checked: bool) -> QPixmap:
+    from picture2svg.ui.theme import palette
+    pal = palette()
     pm = QPixmap(18, 18)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing, True)
     rect = QRectF(1.5, 1.5, 15.0, 15.0)
     if checked:
-        p.setPen(QPen(QColor("#38BDF8"), 1.5))
-        p.setBrush(QColor("#0284C7"))
+        p.setPen(QPen(QColor(pal["accent"]), 1.5))
+        p.setBrush(QColor(pal["accent"]))
         p.drawRoundedRect(rect, 4.0, 4.0)
         pen = QPen(QColor("#FFFFFF"), 2.1, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         p.setPen(pen)
         p.drawLine(QPointF(5.0, 9.2), QPointF(8.0, 12.2))
         p.drawLine(QPointF(8.0, 12.2), QPointF(13.2, 6.0))
     else:
-        p.setPen(QPen(QColor("#475569"), 1.5))
-        p.setBrush(QColor("#0F172A"))
+        p.setPen(QPen(QColor(pal["border"]), 1.5))
+        p.setBrush(QColor(pal["bg_input"]))
         p.drawRoundedRect(rect, 4.0, 4.0)
     p.end()
     return pm

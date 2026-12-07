@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (
 
 from picture2svg.core import env_discovery, env_manager, model_manager
 from picture2svg.i18n import current_lang, on_lang_changed, set_lang, tr
+from picture2svg.ui.animations import fade_in_widget
 from picture2svg.ui.download_bus import ENV_SCANNER
 from picture2svg.ui.icons import app_icon, app_logo_pixmap
+from picture2svg.ui.theme import on_theme_changed, palette
 
 
 class ModelWizard(QDialog):
@@ -46,11 +48,6 @@ class ModelWizard(QDialog):
         self.btn_lang = QPushButton()
         self.btn_lang.setFixedSize(96, 30)
         self.btn_lang.setCursor(Qt.PointingHandCursor)
-        self.btn_lang.setStyleSheet(
-            "QPushButton { background:#172033; color:#93C5FD; border:1px solid #263554; "
-            "border-radius:6px; font-weight:700; font-size:12px; }"
-            "QPushButton:hover { background:#1E293B; border-color:#38BDF8; color:#FFFFFF; }"
-        )
         self.btn_lang.clicked.connect(self._toggle_language)
         top.addWidget(self.btn_lang, 0, Qt.AlignTop)
         lay.addLayout(top)
@@ -58,82 +55,51 @@ class ModelWizard(QDialog):
         self.intro = QLabel()
         self.intro.setTextFormat(Qt.RichText)
         self.intro.setWordWrap(True)
-        self.intro.setStyleSheet("color:#CBD5E1; margin-top:4px; margin-bottom:6px;")
         lay.addWidget(self.intro)
 
         self.scan_label = QLabel()
-        self.scan_label.setStyleSheet("color:#38BDF8; font-size:11.5px; font-weight:600;")
         self.scan_label.setVisible(False)
         lay.addWidget(self.scan_label)
 
         # ---- action buttons ----
-        reuse_qss = (
-            "QPushButton { background:#059669; color:#FFFFFF; border:1px solid #34D399; "
-            "border-radius:6px; padding:9px 14px; font-weight:700; text-align:left; }"
-            "QPushButton:hover { background:#047857; }"
-        )
-        primary_qss = (
-            "QPushButton { background:#0284C7; color:#FFFFFF; border:1px solid #38BDF8; "
-            "border-radius:6px; padding:8px 14px; font-weight:700; text-align:left; }"
-            "QPushButton:hover { background:#0369A1; }"
-        )
-        secondary_qss = (
-            "QPushButton { background:#1E293B; color:#E2E8F0; border:1px solid #334155; "
-            "border-radius:6px; padding:8px 14px; font-weight:600; text-align:left; }"
-            "QPushButton:hover { background:#28354C; border-color:#38BDF8; }"
-        )
-
         self._best_cand = None
         self._found_model_dir = ""
 
         self.btn_reuse = QPushButton()
-        self.btn_reuse.setStyleSheet(reuse_qss)
         self.btn_reuse.setVisible(False)
         self.btn_reuse.clicked.connect(self._reuse_env)
         lay.addWidget(self.btn_reuse)
 
         self.btn_found_model = QPushButton()
-        self.btn_found_model.setStyleSheet(reuse_qss)
         self.btn_found_model.setVisible(False)
         self.btn_found_model.clicked.connect(self._use_found_model)
         lay.addWidget(self.btn_found_model)
 
         self.btn_env = QPushButton()
-        self.btn_env.setStyleSheet(primary_qss)
         self.btn_env.clicked.connect(self._open_env)
         lay.addWidget(self.btn_env)
 
         self.btn_pick = QPushButton()
-        self.btn_pick.setStyleSheet(secondary_qss)
         self.btn_pick.clicked.connect(self._pick)
         lay.addWidget(self.btn_pick)
 
         self.btn_auto = QPushButton()
-        self.btn_auto.setStyleSheet(primary_qss)
         self.btn_auto.clicked.connect(lambda: self._choose("auto"))
         lay.addWidget(self.btn_auto)
 
         self.btn_mirror = QPushButton()
-        self.btn_mirror.setStyleSheet(secondary_qss)
         self.btn_mirror.clicked.connect(lambda: self._choose("hf-mirror"))
         lay.addWidget(self.btn_mirror)
 
         self.btn_hf = QPushButton()
-        self.btn_hf.setStyleSheet(secondary_qss)
         self.btn_hf.clicked.connect(lambda: self._choose("hf"))
         lay.addWidget(self.btn_hf)
 
         self.btn_ms = QPushButton()
-        self.btn_ms.setStyleSheet(secondary_qss)
         self.btn_ms.clicked.connect(lambda: self._choose("modelscope"))
         lay.addWidget(self.btn_ms)
 
         self.btn_skip = QPushButton()
-        self.btn_skip.setStyleSheet(
-            "QPushButton { background:transparent; color:#94A3B8; border:1px dashed #334155; "
-            "border-radius:6px; padding:7px 14px; font-weight:600; }"
-            "QPushButton:hover { color:#E2E8F0; border-color:#64748B; }"
-        )
         self.btn_skip.clicked.connect(self.reject)
         lay.addWidget(self.btn_skip)
 
@@ -142,8 +108,10 @@ class ModelWizard(QDialog):
         lay.addWidget(self.link)
 
         self.result_action = None
+        self.apply_theme()
         self.retranslate()
         on_lang_changed(lambda _lang: self.retranslate())
+        on_theme_changed(lambda _theme: self.apply_theme())
 
         self._need_env = env_manager.resolve_python_exe(self.settings.get("runtime_dir", "")) is None
         self._need_model = not model_manager.validate_model_dir(self.settings.get("model_dir", ""))[0]
@@ -162,15 +130,58 @@ class ModelWizard(QDialog):
                 self.scan_label.setVisible(True)
                 ENV_SCANNER.scan()
 
-    # ------------------------------------------------------------------ i18n
+    # ------------------------------------------------------------------ theme & i18n
+    def showEvent(self, e):
+        super().showEvent(e)
+        fade_in_widget(self, 160)
+
+    def apply_theme(self):
+        pal = palette()
+        self.btn_lang.setStyleSheet(
+            f"QPushButton {{ background:{pal['bg_elevated']}; color:{pal['accent_text']}; border:1px solid {pal['border']}; "
+            f"border-radius:7px; font-weight:700; font-size:12px; }}"
+            f"QPushButton:hover {{ background:{pal['bg_hover']}; border-color:{pal['accent']}; }}"
+        )
+        self.intro.setStyleSheet(f"color:{pal['text_secondary']}; margin-top:4px; margin-bottom:6px;")
+        self.scan_label.setStyleSheet(f"color:{pal['accent_text']}; font-size:11.5px; font-weight:600;")
+
+        reuse_qss = (
+            f"QPushButton {{ background:{pal['success']}; color:#FFFFFF; border:1px solid {pal['success']}; "
+            f"border-radius:7px; padding:9px 14px; font-weight:700; text-align:left; }}"
+            f"QPushButton:hover {{ background:{pal['success_hover']}; }}"
+        )
+        primary_qss = (
+            f"QPushButton {{ background:{pal['accent']}; color:#FFFFFF; border:1px solid {pal['accent']}; "
+            f"border-radius:7px; padding:8px 14px; font-weight:700; text-align:left; }}"
+            f"QPushButton:hover {{ background:{pal['accent_hover']}; }}"
+        )
+        secondary_qss = (
+            f"QPushButton {{ background:{pal['bg_elevated']}; color:{pal['text']}; border:1px solid {pal['border']}; "
+            f"border-radius:7px; padding:8px 14px; font-weight:600; text-align:left; }}"
+            f"QPushButton:hover {{ background:{pal['bg_hover']}; border-color:{pal['accent']}; }}"
+        )
+        self.btn_reuse.setStyleSheet(reuse_qss)
+        self.btn_found_model.setStyleSheet(reuse_qss)
+        self.btn_env.setStyleSheet(primary_qss)
+        self.btn_auto.setStyleSheet(primary_qss)
+        for b in (self.btn_pick, self.btn_mirror, self.btn_hf, self.btn_ms):
+            b.setStyleSheet(secondary_qss)
+        self.btn_skip.setStyleSheet(
+            f"QPushButton {{ background:transparent; color:{pal['text_muted']}; border:1px dashed {pal['border']}; "
+            f"border-radius:7px; padding:7px 14px; font-weight:600; }}"
+            f"QPushButton:hover {{ color:{pal['text']}; border-color:{pal['accent']}; }}"
+        )
+        self.retranslate()
+
     def _toggle_language(self):
         set_lang("zh" if current_lang() == "en" else "en")
 
     def retranslate(self):
+        pal = palette()
         self.setWindowTitle(tr("wiz_title"))
         self.brand.setText(
-            "<div style='font-size:20px;font-weight:800;color:#F8FAFC;'>Picture2SVG</div>"
-            "<div style='color:#38BDF8;font-size:12px;'>Baidu Unlimited-SVG (3.34B / 0.5B Activated MoE)</div>"
+            f"<div style='font-size:20px;font-weight:800;color:{pal['text']};'>Picture2SVG</div>"
+            f"<div style='color:{pal['accent']};font-size:12px;'>Baidu Unlimited-SVG (3.34B / 0.5B Activated MoE)</div>"
         )
         self.btn_lang.setText("EN / 中文" if current_lang() == "en" else "中文 / EN")
 
@@ -206,10 +217,10 @@ class ModelWizard(QDialog):
             links = ("Official Upstream Links: ")
         self.link.setText(
             links
-            + "<a style='color:#38BDF8;' href='https://www.python.org/'>Python.org</a> · "
-            + "<a style='color:#38BDF8;' href='https://pytorch.org/'>PyTorch.org</a> · "
-            + "<a style='color:#38BDF8;' href='https://github.com/baidu/Unlimited-SVG'>Baidu Unlimited-SVG (GitHub)</a> · "
-            + "<a style='color:#38BDF8;' href='https://huggingface.co/baidu/Unlimited-SVG'>Hugging Face</a>"
+            + f"<a style='color:{pal['accent']};' href='https://www.python.org/'>Python.org</a> · "
+            + f"<a style='color:{pal['accent']};' href='https://pytorch.org/'>PyTorch.org</a> · "
+            + f"<a style='color:{pal['accent']};' href='https://github.com/baidu/Unlimited-SVG'>Baidu Unlimited-SVG (GitHub)</a> · "
+            + f"<a style='color:{pal['accent']};' href='https://huggingface.co/baidu/Unlimited-SVG'>Hugging Face</a>"
         )
 
     def _on_scan_done(self, envs: list, models: list):

@@ -13,7 +13,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Picture2SVG Setup")]
 [assembly: AssemblyProduct("Picture2SVG")]
 [assembly: AssemblyDescription("Picture2SVG Windows Installer")]
-[assembly: AssemblyVersion("0.9.2.0")]
+[assembly: AssemblyVersion("0.9.2.1")]
 
 namespace Picture2SVGSetup
 {
@@ -192,7 +192,7 @@ namespace Picture2SVGSetup
         {
             if (isZh)
             {
-                this.Text = "Picture2SVG 安装向导 v0.9.2";
+                this.Text = "Picture2SVG 安装向导 v0.9.2.1";
                 lblTitle.Text = "Picture2SVG 安装向导";
                 lblSub.Text = "AI 矢量重绘与分层工作台 · 基于 Baidu Unlimited-SVG";
                 btnLang.Text = "中文 / EN";
@@ -208,7 +208,7 @@ namespace Picture2SVGSetup
             }
             else
             {
-                this.Text = "Picture2SVG Setup Wizard v0.9.2";
+                this.Text = "Picture2SVG Setup Wizard v0.9.2.1";
                 lblTitle.Text = "Picture2SVG Setup Wizard";
                 lblSub.Text = "AI Vectorizer & Layer Studio · Powered by Baidu Unlimited-SVG";
                 btnLang.Text = "EN / 中文";

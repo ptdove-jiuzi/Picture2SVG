@@ -31,21 +31,31 @@ from picture2svg.i18n import current_lang, on_lang_changed, set_lang, tr
 from picture2svg.settings import SETTINGS
 from picture2svg.svg.document import SVGDocument, extract_svg
 from picture2svg.svg.render import render_pixmap
+from picture2svg.ui.animations import (
+    AnimatedSegmentedBar,
+    ThemeTransitionOverlay,
+    _is_offscreen,
+    fade_in_widget,
+)
 from picture2svg.ui.compare_view import MODE_KEYS, MODES, CompareView
-from picture2svg.ui.download_bus import DOWNLOAD_BUS
+from picture2svg.ui.download_bus import DOWNLOAD_BUS, UPDATE_MANAGER
 from picture2svg.ui.icons import (
     app_icon,
     app_logo_pixmap,
     icon_export,
     icon_folder,
     icon_globe,
+    icon_moon,
     icon_play,
     icon_settings,
     icon_sparkle,
     icon_stop,
+    icon_sun,
+    icon_update,
 )
 from picture2svg.ui.inference_bridge import InferenceBridge
 from picture2svg.ui.layer_panel import LayerPanel
+from picture2svg.ui.theme import current_theme, on_theme_changed, palette, set_theme
 
 
 class ExportThread(QThread):
@@ -141,12 +151,16 @@ class TempHelpButton(QToolButton):
         self.setText("!")
         self.setFixedSize(22, 22)
         self.setCursor(Qt.WhatsThisCursor)
-        self.setStyleSheet(
-            "QToolButton { background:#1E293B; color:#FBBF24; border:1.5px solid #F59E0B; "
-            "border-radius:11px; font-weight:900; font-size:13px; padding:0px; }"
-            "QToolButton:hover { background:#F59E0B; color:#0B0F19; border-color:#FDE047; }"
-        )
+        self.apply_theme()
         self.clicked.connect(self._show_instant_tip)
+
+    def apply_theme(self):
+        pal = palette()
+        self.setStyleSheet(
+            f"QToolButton {{ background:{pal['warn_soft']}; color:{pal['warn']}; border:1.5px solid {pal['warn']}; "
+            f"border-radius:11px; font-weight:900; font-size:12.5px; padding:0px; }}"
+            f"QToolButton:hover {{ background:{pal['warn']}; color:#FFFFFF; border-color:{pal['warn']}; }}"
+        )
 
     def _show_instant_tip(self):
         tip = tr("temp_guide_tooltip")
@@ -185,8 +199,16 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._build_statusbar()
+        self.apply_theme()
         self.retranslate()
         on_lang_changed(lambda _lang: self.retranslate())
+        on_theme_changed(lambda _theme: self.apply_theme())
+
+        UPDATE_MANAGER.checkFinished.connect(self._on_update_checked)
+        if UPDATE_MANAGER.last_release and UPDATE_MANAGER.last_release.get("has_update"):
+            self._on_update_checked(UPDATE_MANAGER.last_release)
+        elif not _is_offscreen() and SETTINGS.get("auto_check_updates", True):
+            QTimer.singleShot(3500, lambda: UPDATE_MANAGER.check_updates(silent=True))
 
         self._restore_geometry()
         self._maybe_wizard()
@@ -223,100 +245,59 @@ class MainWindow(QMainWindow):
         self._wire_panel()
 
         # ================= 1. TOP STUDIO HEADER BAR =================
-        header = QWidget()
-        header.setObjectName("StudioHeader")
-        header.setAttribute(Qt.WA_StyledBackground, True)
-        header.setStyleSheet(
-            "QWidget#StudioHeader { background:#111726; border-bottom:1px solid #1E293B; }"
-        )
-        hl = QHBoxLayout(header)
-        hl.setContentsMargins(14, 8, 14, 8)
-        hl.setSpacing(10)
+        self.header = QWidget()
+        self.header.setObjectName("StudioHeader")
+        self.header.setAttribute(Qt.WA_StyledBackground, True)
+        hl = QHBoxLayout(self.header)
+        hl.setContentsMargins(14, 9, 14, 9)
+        hl.setSpacing(8)
 
         # Brand Logo + App Name & Subtitle
         logo_lbl = QLabel()
-        logo_lbl.setPixmap(app_logo_pixmap(34))
+        logo_lbl.setPixmap(app_logo_pixmap(32))
         hl.addWidget(logo_lbl)
 
         brand_col = QVBoxLayout()
         brand_col.setContentsMargins(0, 0, 6, 0)
         brand_col.setSpacing(0)
         self.brand_title = QLabel("Picture2SVG")
-        self.brand_title.setStyleSheet("color:#F8FAFC; font-size:15px; font-weight:800;")
         self.brand_sub = QLabel()
-        self.brand_sub.setStyleSheet("color:#64748B; font-size:10px; font-weight:600;")
         brand_col.addWidget(self.brand_title)
         brand_col.addWidget(self.brand_sub)
         hl.addLayout(brand_col)
 
-        sep1 = QFrame()
-        sep1.setFrameShape(QFrame.VLine)
-        sep1.setStyleSheet("color:#1E293B;")
-        hl.addWidget(sep1)
-
-        # Action Buttons with crisp vector icons
-        btn_std_qss = (
-            "QPushButton { background:#1E293B; color:#E2E8F0; border:1px solid #334155; "
-            "border-radius:7px; padding:6px 13px; font-weight:600; font-size:12.5px; }"
-            "QPushButton:hover { background:#28354C; border-color:#475569; }"
-            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
-        )
-        btn_primary_qss = (
-            "QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0284C7, stop:1 #2563EB); "
-            "color:#FFFFFF; border:1px solid #38BDF8; border-radius:7px; padding:6px 16px; "
-            "font-weight:700; font-size:12.5px; }"
-            "QPushButton:hover { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #0369A1, stop:1 #1D4ED8); }"
-            "QPushButton:disabled { background:#152036; color:#475569; border-color:#1E293B; }"
-        )
-        btn_stop_qss = (
-            "QPushButton { background:#3B1822; color:#FDA4AF; border:1px solid #881337; "
-            "border-radius:7px; padding:6px 13px; font-weight:700; font-size:12.5px; }"
-            "QPushButton:hover { background:#4C1D2B; border-color:#E11D48; }"
-            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
-        )
-        btn_ai_qss = (
-            "QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #4C1D95, stop:1 #312E81); "
-            "color:#F3E8FF; border:1px solid #8B5CF6; border-radius:7px; padding:6px 14px; "
-            "font-weight:700; font-size:12.5px; }"
-            "QPushButton:hover { background:#5B21B6; border-color:#A78BFA; }"
-            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
-        )
+        self.sep1 = QFrame()
+        self.sep1.setFrameShape(QFrame.VLine)
+        hl.addWidget(self.sep1)
 
         self.btn_open = QPushButton()
-        self.btn_open.setIcon(icon_folder("#38BDF8"))
-        self.btn_open.setIconSize(QSize(17, 17))
-        self.btn_open.setStyleSheet(btn_std_qss)
+        self.btn_open.setIconSize(QSize(16, 16))
+        self.btn_open.setCursor(Qt.PointingHandCursor)
         self.btn_open.clicked.connect(self.open_image)
         hl.addWidget(self.btn_open)
 
         self.btn_start = QPushButton()
-        self.btn_start.setIcon(icon_play("#FFFFFF"))
-        self.btn_start.setIconSize(QSize(16, 16))
-        self.btn_start.setStyleSheet(btn_primary_qss)
+        self.btn_start.setIconSize(QSize(15, 15))
+        self.btn_start.setCursor(Qt.PointingHandCursor)
         self.btn_start.clicked.connect(self.start_split)
         hl.addWidget(self.btn_start)
 
         self.btn_stop = QPushButton()
-        self.btn_stop.setIcon(icon_stop("#FDA4AF"))
-        self.btn_stop.setIconSize(QSize(16, 16))
-        self.btn_stop.setStyleSheet(btn_stop_qss)
+        self.btn_stop.setIconSize(QSize(15, 15))
+        self.btn_stop.setCursor(Qt.PointingHandCursor)
         self.btn_stop.setEnabled(False)
         self.btn_stop.clicked.connect(self.stop_split)
         hl.addWidget(self.btn_stop)
 
         # ---- Quick Temperature Control + '!' Hover Guide Badge ----
-        temp_wrap = QWidget()
-        temp_wrap.setObjectName("TempWrap")
-        temp_wrap.setAttribute(Qt.WA_StyledBackground, True)
-        temp_wrap.setStyleSheet(
-            "QWidget#TempWrap { background:#161F33; border:1px solid #263554; border-radius:7px; }"
-        )
-        tl = QHBoxLayout(temp_wrap)
+        self.temp_wrap = QWidget()
+        self.temp_wrap.setObjectName("TempWrap")
+        self.temp_wrap.setAttribute(Qt.WA_StyledBackground, True)
+        tl = QHBoxLayout(self.temp_wrap)
         tl.setContentsMargins(8, 3, 6, 3)
         tl.setSpacing(5)
 
         self.lbl_toolbar_temp = QLabel()
-        self.lbl_toolbar_temp.setStyleSheet("color:#93C5FD; font-size:11.5px; font-weight:700; border:none;")
         tl.addWidget(self.lbl_toolbar_temp)
 
         self.main_temp_spin = QDoubleSpinBox()
@@ -325,115 +306,84 @@ class MainWindow(QMainWindow):
         self.main_temp_spin.setDecimals(2)
         self.main_temp_spin.setFixedWidth(62)
         self.main_temp_spin.setValue(float(SETTINGS.get("temperature", 0.0)))
-        self.main_temp_spin.setStyleSheet(
-            "QDoubleSpinBox { background:#0F172A; color:#F8FAFC; border:1px solid #334155; "
-            "border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; }"
-            "QDoubleSpinBox:focus { border-color:#38BDF8; }"
-        )
         self.main_temp_spin.valueChanged.connect(self._on_main_temp_changed)
         tl.addWidget(self.main_temp_spin)
 
-        self.btn_temp_help = TempHelpButton(temp_wrap)
+        self.btn_temp_help = TempHelpButton(self.temp_wrap)
         tl.addWidget(self.btn_temp_help)
-        hl.addWidget(temp_wrap)
+        hl.addWidget(self.temp_wrap)
 
-        sep2 = QFrame()
-        sep2.setFrameShape(QFrame.VLine)
-        sep2.setStyleSheet("color:#1E293B;")
-        hl.addWidget(sep2)
+        self.sep2 = QFrame()
+        self.sep2.setFrameShape(QFrame.VLine)
+        hl.addWidget(self.sep2)
 
         self.btn_ai = QPushButton()
-        self.btn_ai.setIcon(icon_sparkle("#FDE047"))
-        self.btn_ai.setIconSize(QSize(16, 16))
-        self.btn_ai.setStyleSheet(btn_ai_qss)
+        self.btn_ai.setIconSize(QSize(15, 15))
+        self.btn_ai.setCursor(Qt.PointingHandCursor)
         self.btn_ai.clicked.connect(self.ai_name_layers)
         hl.addWidget(self.btn_ai)
 
         self.btn_export = QPushButton()
-        self.btn_export.setIcon(icon_export("#38BDF8"))
-        self.btn_export.setIconSize(QSize(17, 17))
-        self.btn_export.setStyleSheet(btn_std_qss)
+        self.btn_export.setIconSize(QSize(16, 16))
+        self.btn_export.setCursor(Qt.PointingHandCursor)
         self.btn_export.clicked.connect(self._export_menu)
         hl.addWidget(self.btn_export)
 
         hl.addStretch(1)
 
+        self.btn_update_badge = QPushButton()
+        self.btn_update_badge.setIconSize(QSize(15, 15))
+        self.btn_update_badge.setCursor(Qt.PointingHandCursor)
+        self.btn_update_badge.setVisible(False)
+        self.btn_update_badge.clicked.connect(lambda: self.open_settings(initial_tab=5))
+        hl.addWidget(self.btn_update_badge)
+
+        # Quick Theme Switch Pill (Dark / Light)
+        self.btn_theme = QPushButton()
+        self.btn_theme.setIconSize(QSize(15, 15))
+        self.btn_theme.setCursor(Qt.PointingHandCursor)
+        self.btn_theme.clicked.connect(self._toggle_theme)
+        hl.addWidget(self.btn_theme)
+
         # Quick Bilingual Toggle Pill (EN / 中文)
         self.btn_lang = QPushButton()
-        self.btn_lang.setIcon(icon_globe("#38BDF8"))
-        self.btn_lang.setIconSize(QSize(16, 16))
-        self.btn_lang.setStyleSheet(
-            "QPushButton { background:#172033; color:#93C5FD; border:1px solid #263554; "
-            "border-radius:7px; padding:5px 11px; font-weight:700; font-size:12px; }"
-            "QPushButton:hover { background:#1E293B; border-color:#38BDF8; color:#FFFFFF; }"
-        )
+        self.btn_lang.setIconSize(QSize(15, 15))
+        self.btn_lang.setCursor(Qt.PointingHandCursor)
         self.btn_lang.clicked.connect(self._toggle_language)
         hl.addWidget(self.btn_lang)
 
         self.btn_settings = QPushButton()
-        self.btn_settings.setIcon(icon_settings("#CBD5E1"))
-        self.btn_settings.setIconSize(QSize(16, 16))
-        self.btn_settings.setStyleSheet(btn_std_qss)
+        self.btn_settings.setIconSize(QSize(15, 15))
+        self.btn_settings.setCursor(Qt.PointingHandCursor)
         self.btn_settings.clicked.connect(self.open_settings)
         hl.addWidget(self.btn_settings)
 
-        root.addWidget(header)
+        root.addWidget(self.header)
 
         # Keyboard shortcuts
         QShortcut(QKeySequence("Ctrl+O"), self, activated=self.open_image)
         QShortcut(QKeySequence("Ctrl+R"), self, activated=self.start_split)
 
         # ================= 2. COMPARE CONTROL STRIP =================
-        strip = QWidget()
-        strip.setObjectName("CompareStrip")
-        strip.setAttribute(Qt.WA_StyledBackground, True)
-        strip.setStyleSheet(
-            "QWidget#CompareStrip { background:#0D1320; border-bottom:1px solid #1E293B; }"
-        )
-        sl = QHBoxLayout(strip)
+        self.strip = QWidget()
+        self.strip.setObjectName("CompareStrip")
+        self.strip.setAttribute(Qt.WA_StyledBackground, True)
+        sl = QHBoxLayout(self.strip)
         sl.setContentsMargins(14, 6, 14, 6)
         sl.setSpacing(8)
 
         self.lbl_mode = QLabel()
-        self.lbl_mode.setStyleSheet("color:#64748B; font-size:10.5px; font-weight:800; letter-spacing:0.8px;")
         sl.addWidget(self.lbl_mode)
 
-        # Segmented Pill Buttons for the 5 Compare Modes
-        seg_wrap = QWidget()
-        seg_wrap.setObjectName("SegWrap")
-        seg_wrap.setAttribute(Qt.WA_StyledBackground, True)
-        seg_wrap.setStyleSheet(
-            "QWidget#SegWrap { background:#151D2E; border:1px solid #23304A; border-radius:7px; }"
-        )
-        seg_lay = QHBoxLayout(seg_wrap)
-        seg_lay.setContentsMargins(3, 2, 3, 2)
-        seg_lay.setSpacing(2)
-
-        self.mode_group = QButtonGroup(self)
-        self.mode_group.setExclusive(True)
-        self.mode_buttons = {}
-        seg_btn_qss = (
-            "QToolButton { background:transparent; color:#94A3B8; border:none; "
-            "border-radius:5px; padding:4px 11px; font-size:11.5px; font-weight:600; }"
-            "QToolButton:hover { color:#E2E8F0; background:#1E293B; }"
-            "QToolButton:checked { background:#2563EB; color:#FFFFFF; font-weight:700; }"
-        )
-        for m in MODES:
-            b = QToolButton()
-            b.setCheckable(True)
-            b.setStyleSheet(seg_btn_qss)
-            if m == "split":
-                b.setChecked(True)
-            b.clicked.connect(lambda _checked=False, mode=m: self._select_mode(mode))
-            self.mode_group.addButton(b)
-            seg_lay.addWidget(b)
-            self.mode_buttons[m] = b
-        sl.addWidget(seg_wrap)
+        # Animated Sliding Segmented Pill Bar for the 5 Compare Modes
+        self.mode_bar = AnimatedSegmentedBar(MODES, default_key="split", parent=self.strip)
+        self.mode_buttons = self.mode_bar.buttons
+        self.mode_bar.modeSelected.connect(self._select_mode)
+        sl.addWidget(self.mode_bar)
 
         sl.addSpacing(10)
 
         self.lbl_side_a = QLabel()
-        self.lbl_side_a.setStyleSheet("color:#38BDF8; font-size:10.5px; font-weight:800;")
         sl.addWidget(self.lbl_side_a)
         self.side_a_combo = QComboBox()
         self.side_a_combo.addItem("", "orig")
@@ -443,7 +393,6 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.side_a_combo)
 
         self.lbl_side_b = QLabel()
-        self.lbl_side_b.setStyleSheet("color:#A855F7; font-size:10.5px; font-weight:800;")
         sl.addWidget(self.lbl_side_b)
         self.side_b_combo = QComboBox()
         self.side_b_combo.addItem("", "svg")
@@ -454,22 +403,17 @@ class MainWindow(QMainWindow):
 
         sl.addStretch(1)
 
-        zoom_qss = (
-            "QPushButton { background:#172033; color:#CBD5E1; border:1px solid #263554; "
-            "border-radius:6px; padding:4px 10px; font-size:11.5px; font-weight:600; }"
-            "QPushButton:hover { background:#2563EB; color:#FFFFFF; border-color:#38BDF8; }"
-        )
         self.btn_100 = QPushButton()
-        self.btn_100.setStyleSheet(zoom_qss)
+        self.btn_100.setCursor(Qt.PointingHandCursor)
         self.btn_100.clicked.connect(self.view.zoom_100)
         sl.addWidget(self.btn_100)
 
         self.fit_btn = QPushButton()
-        self.fit_btn.setStyleSheet(zoom_qss)
+        self.fit_btn.setCursor(Qt.PointingHandCursor)
         self.fit_btn.clicked.connect(self.view.fit)
         sl.addWidget(self.fit_btn)
 
-        root.addWidget(strip)
+        root.addWidget(self.strip)
 
         # ================= 3. CENTER WORKSPACE =================
         body = QWidget()
@@ -482,26 +426,20 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
     def _build_statusbar(self):
-        sb = QStatusBar()
-        sb.setObjectName("StudioStatusBar")
-        sb.setStyleSheet(
-            "QStatusBar { background:#0B0F19; color:#94A3B8; border-top:1px solid #1E293B; min-height:26px; }"
-            "QStatusBar::item { border:none; }"
-        )
+        self.sb = QStatusBar()
+        self.sb.setObjectName("StudioStatusBar")
         self.status_dot = QLabel("●")
-        self.status_dot.setStyleSheet("color:#38BDF8; font-size:11px; padding-left:10px;")
-        sb.addWidget(self.status_dot)
+        self.sb.addWidget(self.status_dot)
 
         self.status_label = QLabel()
-        self.status_label.setStyleSheet("color:#CBD5E1; font-size:12px; padding-left:4px;")
-        sb.addWidget(self.status_label, 1)
+        self.sb.addWidget(self.status_label, 1)
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
         self.progress.setVisible(False)
         self.progress.setFixedWidth(150)
         self.progress.setFixedHeight(10)
-        sb.addPermanentWidget(self.progress)
+        self.sb.addPermanentWidget(self.progress)
 
         # ---- Background Runtime Environment download progress bar ----
         self.env_dl_box = QWidget()
@@ -509,7 +447,6 @@ class MainWindow(QMainWindow):
         env_lay.setContentsMargins(6, 0, 6, 0)
         env_lay.setSpacing(6)
         self.env_dl_label = QLabel("Env 0%")
-        self.env_dl_label.setStyleSheet("color:#38BDF8; font-size:11px; font-weight:700;")
         self.env_dl_bar = QProgressBar()
         self.env_dl_bar.setRange(0, 100)
         self.env_dl_bar.setValue(0)
@@ -520,7 +457,7 @@ class MainWindow(QMainWindow):
         env_lay.addWidget(self.env_dl_label)
         env_lay.addWidget(self.env_dl_bar)
         self.env_dl_box.setVisible(DOWNLOAD_BUS.is_env_running())
-        sb.addPermanentWidget(self.env_dl_box)
+        self.sb.addPermanentWidget(self.env_dl_box)
 
         # ---- Background Model download progress bar ----
         self.model_dl_box = QWidget()
@@ -528,7 +465,6 @@ class MainWindow(QMainWindow):
         mdl_lay.setContentsMargins(6, 0, 6, 0)
         mdl_lay.setSpacing(6)
         self.model_dl_label = QLabel("Model 0%")
-        self.model_dl_label.setStyleSheet("color:#C084FC; font-size:11px; font-weight:700;")
         self.model_dl_bar = QProgressBar()
         self.model_dl_bar.setRange(0, 100)
         self.model_dl_bar.setValue(0)
@@ -536,13 +472,10 @@ class MainWindow(QMainWindow):
         self.model_dl_bar.setFixedHeight(12)
         self.model_dl_bar.setTextVisible(True)
         self.model_dl_bar.setFormat("%p%")
-        self.model_dl_bar.setStyleSheet(
-            "QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #A855F7, stop:1 #6366F1); border-radius:4px; }"
-        )
         mdl_lay.addWidget(self.model_dl_label)
         mdl_lay.addWidget(self.model_dl_bar)
         self.model_dl_box.setVisible(DOWNLOAD_BUS.is_model_running())
-        sb.addPermanentWidget(self.model_dl_box)
+        self.sb.addPermanentWidget(self.model_dl_box)
 
         # Wire DOWNLOAD_BUS signals to the bottom status bar
         DOWNLOAD_BUS.envStarted.connect(lambda: self.env_dl_box.setVisible(True))
@@ -553,12 +486,8 @@ class MainWindow(QMainWindow):
         DOWNLOAD_BUS.modelFinished.connect(self._on_sb_model_done)
 
         self.ram_label = QLabel("")
-        self.ram_label.setStyleSheet(
-            "color:#93C5FD; background:#151F34; border:1px solid #233252; "
-            "border-radius:5px; padding:1px 8px; font-size:11px; font-weight:600; margin-right:4px;"
-        )
         self.ram_label.setVisible(False)
-        sb.addPermanentWidget(self.ram_label)
+        self.sb.addPermanentWidget(self.ram_label)
 
         from picture2svg.core.hw_probe import gpu_info
         gi = gpu_info()
@@ -568,21 +497,148 @@ class MainWindow(QMainWindow):
         else:
             dev_badge = f"CPU · {gi['name']}" if gi.get("name") else "CPU Mode"
         self.device_label = QLabel(dev_badge)
-        self.device_label.setStyleSheet(
-            "color:#34D399; background:#102624; border:1px solid #14532D; "
-            "border-radius:5px; padding:1px 9px; font-size:11px; font-weight:700; margin-right:10px;"
+        self.sb.addPermanentWidget(self.device_label)
+        self.setStatusBar(self.sb)
+
+    def apply_theme(self):
+        pal = palette()
+        is_dark = (current_theme() == "dark")
+
+        self.header.setStyleSheet(
+            f"QWidget#StudioHeader {{ background:{pal['bg_surface']}; border-bottom:1px solid {pal['border_subtle']}; }}"
         )
-        sb.addPermanentWidget(self.device_label)
-        self.setStatusBar(sb)
+        self.brand_title.setStyleSheet(f"color:{pal['text']}; font-size:15px; font-weight:800;")
+        self.brand_sub.setStyleSheet(f"color:{pal['text_muted']}; font-size:10px; font-weight:600;")
+        for sep in (self.sep1, self.sep2):
+            sep.setStyleSheet(f"color:{pal['border_subtle']};")
+
+        btn_std_qss = (
+            f"QPushButton {{ background:{pal['bg_elevated']}; color:{pal['text']}; border:1px solid {pal['border']}; "
+            f"border-radius:7px; padding:6px 12px; font-weight:600; font-size:12.5px; }}"
+            f"QPushButton:hover {{ background:{pal['bg_hover']}; border-color:{pal['accent']}; }}"
+            f"QPushButton:disabled {{ background:{pal['bg_surface']}; color:{pal['text_muted']}; border-color:{pal['border_subtle']}; }}"
+        )
+        btn_primary_qss = (
+            f"QPushButton {{ background:{pal['accent']}; color:#FFFFFF; border:1px solid {pal['accent']}; "
+            f"border-radius:7px; padding:6px 16px; font-weight:700; font-size:12.5px; }}"
+            f"QPushButton:hover {{ background:{pal['accent_hover']}; border-color:{pal['accent_hover']}; }}"
+            f"QPushButton:disabled {{ background:{pal['bg_elevated']}; color:{pal['text_muted']}; border-color:{pal['border_subtle']}; }}"
+        )
+        btn_stop_qss = (
+            f"QPushButton {{ background:{pal['danger_soft']}; color:{pal['danger_text']}; border:1px solid {pal['danger_border']}; "
+            f"border-radius:7px; padding:6px 12px; font-weight:700; font-size:12.5px; }}"
+            f"QPushButton:hover {{ background:{pal['danger']}; color:#FFFFFF; border-color:{pal['danger']}; }}"
+            f"QPushButton:disabled {{ background:{pal['bg_surface']}; color:{pal['text_muted']}; border-color:{pal['border_subtle']}; }}"
+        )
+        btn_ai_qss = (
+            f"QPushButton {{ background:{pal['ai_soft']}; color:{pal['ai_text']}; border:1px solid {pal['ai_border']}; "
+            f"border-radius:7px; padding:6px 13px; font-weight:700; font-size:12.5px; }}"
+            f"QPushButton:hover {{ background:{pal['ai']}; color:#FFFFFF; border-color:{pal['ai']}; }}"
+            f"QPushButton:disabled {{ background:{pal['bg_surface']}; color:{pal['text_muted']}; border-color:{pal['border_subtle']}; }}"
+        )
+        btn_upd_qss = (
+            f"QPushButton {{ background:{pal['success_soft']}; color:{pal['success_text']}; border:1px solid {pal['success_border']}; "
+            f"border-radius:7px; padding:5px 11px; font-weight:700; font-size:12px; }}"
+            f"QPushButton:hover {{ background:{pal['success']}; color:#FFFFFF; border-color:{pal['success']}; }}"
+        )
+
+        self.btn_open.setStyleSheet(btn_std_qss)
+        self.btn_export.setStyleSheet(btn_std_qss)
+        self.btn_settings.setStyleSheet(btn_std_qss)
+        self.btn_lang.setStyleSheet(btn_std_qss)
+        self.btn_theme.setStyleSheet(btn_std_qss)
+        self.btn_start.setStyleSheet(btn_primary_qss)
+        self.btn_stop.setStyleSheet(btn_stop_qss)
+        self.btn_ai.setStyleSheet(btn_ai_qss)
+        self.btn_update_badge.setStyleSheet(btn_upd_qss)
+
+        self.btn_open.setIcon(icon_folder(pal["accent"]))
+        self.btn_start.setIcon(icon_play("#FFFFFF"))
+        self.btn_stop.setIcon(icon_stop(pal["danger_text"]))
+        self.btn_ai.setIcon(icon_sparkle(pal["ai"]))
+        self.btn_export.setIcon(icon_export(pal["accent"]))
+        self.btn_globe_col = pal["text_secondary"]
+        self.btn_lang.setIcon(icon_globe(pal["accent"]))
+        self.btn_settings.setIcon(icon_settings(pal["text_secondary"]))
+        self.btn_update_badge.setIcon(icon_update(pal["success"]))
+        self.btn_theme.setIcon(icon_sun(pal["warn"]) if is_dark else icon_moon(pal["accent"]))
+        self.btn_theme.setText(tr("theme_light") if is_dark else tr("theme_dark"))
+
+        self.temp_wrap.setStyleSheet(
+            f"QWidget#TempWrap {{ background:{pal['bg_elevated']}; border:1px solid {pal['border']}; border-radius:7px; }}"
+        )
+        self.lbl_toolbar_temp.setStyleSheet(
+            f"color:{pal['text_secondary']}; font-size:11.5px; font-weight:700; border:none;"
+        )
+        self.main_temp_spin.setStyleSheet(
+            f"QDoubleSpinBox {{ background:{pal['bg_input']}; color:{pal['text']}; border:1px solid {pal['border']}; "
+            f"border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; }}"
+            f"QDoubleSpinBox:focus {{ border-color:{pal['accent']}; }}"
+        )
+        self.btn_temp_help.apply_theme()
+
+        self.strip.setStyleSheet(
+            f"QWidget#CompareStrip {{ background:{pal['bg_app']}; border-bottom:1px solid {pal['border_subtle']}; }}"
+        )
+        self.lbl_mode.setStyleSheet(
+            f"color:{pal['text_muted']}; font-size:10.5px; font-weight:800; letter-spacing:0.8px;"
+        )
+        self.mode_bar.apply_theme()
+        self.lbl_side_a.setStyleSheet(f"color:{pal['side_a_dot']}; font-size:10.5px; font-weight:800;")
+        self.lbl_side_b.setStyleSheet(f"color:{pal['side_b_dot']}; font-size:10.5px; font-weight:800;")
+
+        zoom_qss = (
+            f"QPushButton {{ background:{pal['bg_elevated']}; color:{pal['text_secondary']}; border:1px solid {pal['border']}; "
+            f"border-radius:6px; padding:4px 10px; font-size:11.5px; font-weight:600; }}"
+            f"QPushButton:hover {{ background:{pal['accent']}; color:#FFFFFF; border-color:{pal['accent']}; }}"
+        )
+        self.btn_100.setStyleSheet(zoom_qss)
+        self.fit_btn.setStyleSheet(zoom_qss)
+
+        self.sb.setStyleSheet(
+            f"QStatusBar {{ background:{pal['bg_surface']}; color:{pal['text_secondary']}; "
+            f"border-top:1px solid {pal['border_subtle']}; min-height:26px; }}"
+            "QStatusBar::item { border:none; }"
+        )
+        self.status_dot.setStyleSheet(f"color:{pal['accent']}; font-size:11px; padding-left:10px;")
+        self.status_label.setStyleSheet(f"color:{pal['text']}; font-size:12px; padding-left:4px;")
+        self.env_dl_label.setStyleSheet(f"color:{pal['accent_text']}; font-size:11px; font-weight:700;")
+        self.model_dl_label.setStyleSheet(f"color:{pal['ai_text']}; font-size:11px; font-weight:700;")
+        self.model_dl_bar.setStyleSheet(
+            f"QProgressBar::chunk {{ background:{pal['ai']}; border-radius:4px; }}"
+        )
+        self.ram_label.setStyleSheet(
+            f"color:{pal['accent_text']}; background:{pal['accent_soft']}; border:1px solid {pal['border']}; "
+            f"border-radius:5px; padding:1px 8px; font-size:11px; font-weight:600; margin-right:4px;"
+        )
+        self.device_label.setStyleSheet(
+            f"color:{pal['success_text']}; background:{pal['success_soft']}; border:1px solid {pal['success_border']}; "
+            f"border-radius:5px; padding:1px 9px; font-size:11px; font-weight:700; margin-right:10px;"
+        )
 
     def _select_mode(self, mode: str):
-        if mode in self.mode_buttons:
-            self.mode_buttons[mode].setChecked(True)
+        self.mode_bar.set_active(mode, animate=True)
         self.view.set_mode(mode)
 
     def _toggle_language(self):
         new_lang = "zh" if current_lang() == "en" else "en"
         set_lang(new_lang)
+
+    def _toggle_theme(self):
+        new_theme = "light" if current_theme() == "dark" else "dark"
+        ThemeTransitionOverlay(self)
+        set_theme(new_theme)
+
+    def _on_update_checked(self, info: dict):
+        if info and info.get("has_update") and info.get("latest_version"):
+            ver = str(info["latest_version"])
+            self.btn_update_badge.setText(tr("update_badge", ver=ver))
+            self.btn_update_badge.setToolTip(tr("update_badge_tip"))
+            if not self.btn_update_badge.isVisible():
+                self.btn_update_badge.setVisible(True)
+                fade_in_widget(self.btn_update_badge, 220)
+        else:
+            self.btn_update_badge.setVisible(False)
 
     def _on_sb_env_prog(self, pct: int, text: str):
         self.env_dl_box.setVisible(True)
@@ -631,6 +687,13 @@ class MainWindow(QMainWindow):
         self.btn_settings.setToolTip(tr("settings_tip"))
         self.btn_lang.setText("EN / 中文" if current_lang() == "en" else "中文 / EN")
         self.btn_lang.setToolTip("Switch Interface Language (English / 简体中文)")
+        self.btn_theme.setText(tr("theme_light") if current_theme() == "dark" else tr("theme_dark"))
+        self.btn_theme.setToolTip(tr("theme_tip"))
+        if UPDATE_MANAGER.last_release and UPDATE_MANAGER.last_release.get("has_update"):
+            self.btn_update_badge.setText(
+                tr("update_badge", ver=UPDATE_MANAGER.last_release.get("latest_version", ""))
+            )
+            self.btn_update_badge.setToolTip(tr("update_badge_tip"))
 
         self.lbl_mode.setText(tr("compare_mode"))
         for m, btn in self.mode_buttons.items():

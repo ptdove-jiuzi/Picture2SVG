@@ -28,8 +28,10 @@ def _default_runtime_dir() -> str:
 
 
 DEFAULTS = {
-    # UI language: default English ("en"), switchable to Simplified Chinese ("zh")
+    # UI language & theme: default English ("en"), dark theme ("dark")
     "language": "en",
+    "theme": "dark",
+    "auto_check_updates": True,
     # Python + PyTorch Runtime Environment (downloaded on demand or reused from local AI apps)
     "runtime_dir": _default_runtime_dir(),
     "runtime_overlay_dir": "",

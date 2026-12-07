@@ -16,7 +16,7 @@ from typing import Callable, List, Optional
 
 import requests
 
-DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Picture2SVG/0.9.2"
+DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Picture2SVG/0.9.2.1"
 
 
 def _preallocate_sparse(file_obj, total: int) -> bool:

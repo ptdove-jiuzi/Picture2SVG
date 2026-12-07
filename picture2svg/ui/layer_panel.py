@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from picture2svg.i18n import on_lang_changed, tr
 from picture2svg.ui.icons import pixmap_checkbox, pixmap_eye
+from picture2svg.ui.theme import on_theme_changed, palette
 
 
 class LayerRowWidget(QWidget):
@@ -62,8 +63,6 @@ class LayerRowWidget(QWidget):
         self.thumb_label = QLabel()
         self.thumb_label.setFixedSize(36, 36)
         self.thumb_label.setAlignment(Qt.AlignCenter)
-        self.thumb_label.setStyleSheet(
-            "background:#0F172A; border:1px solid #263248; border-radius:6px;")
         if thumb is not None:
             self.set_thumb(thumb)
         lay.addWidget(self.thumb_label)
@@ -99,7 +98,6 @@ class LayerRowWidget(QWidget):
         f_meta = QFont(self.meta_label.font())
         f_meta.setPointSizeF(8.2)
         self.meta_label.setFont(f_meta)
-        self.meta_label.setStyleSheet("color:#64748B;")
         sub_row.addWidget(self.meta_label, 1)
         info_col.addLayout(sub_row)
 
@@ -109,7 +107,7 @@ class LayerRowWidget(QWidget):
         self._editing = False
         self._edit: QLineEdit = None
         self.retranslate()
-        self._set_eye(layer.visible)
+        self.apply_theme()
 
     def rebind(self, layer):
         """Rebind this existing row widget to a refreshed Layer object without recreating the widget."""
@@ -160,19 +158,33 @@ class LayerRowWidget(QWidget):
         self.exportChanged.emit(self.layer, self.export_box.isChecked())
 
     def _set_eye(self, visible: bool):
+        pal = palette()
         self.eye_btn.setIcon(QIcon(pixmap_eye(visible)))
         if visible:
             self.setStyleSheet(
-                "QWidget#LayerRow { background: #161F33; border: 1px solid #23304C; border-radius: 7px; }"
-                "QWidget#LayerRow:hover { background: #1C2842; border-color: #38BDF8; }"
+                f"QWidget#LayerRow {{ background: {pal['bg_elevated']}; border: 1px solid {pal['border_subtle']}; border-radius: 8px; }}"
+                f"QWidget#LayerRow:hover {{ background: {pal['bg_hover']}; border-color: {pal['accent']}; }}"
             )
-            self.name_label.setStyleSheet("color: #F1F5F9; background: transparent; border: none;")
+            self.name_label.setStyleSheet(f"color: {pal['text']}; background: transparent; border: none;")
         else:
             self.setStyleSheet(
-                "QWidget#LayerRow { background: #0E1422; border: 1px solid #182032; border-radius: 7px; }"
-                "QWidget#LayerRow:hover { background: #141C2E; }"
+                f"QWidget#LayerRow {{ background: {pal['bg_surface']}; border: 1px solid {pal['border_subtle']}; border-radius: 8px; }}"
+                f"QWidget#LayerRow:hover {{ background: {pal['bg_elevated']}; border-color: {pal['border']}; }}"
             )
-            self.name_label.setStyleSheet("color: #475569; background: transparent; border: none;")
+            self.name_label.setStyleSheet(f"color: {pal['text_muted']}; background: transparent; border: none;")
+
+    def apply_theme(self):
+        pal = palette()
+        self.thumb_label.setStyleSheet(
+            f"background:{pal['bg_input']}; border:1px solid {pal['border_subtle']}; border-radius:6px;"
+        )
+        self.meta_label.setStyleSheet(f"color:{pal['text_muted']};")
+        self._update_checkbox_icon()
+        self._set_eye(self.layer.visible)
+        if self._edit is not None:
+            self._edit.setStyleSheet(
+                f"background:{pal['bg_input']}; color:{pal['text']}; border:1px solid {pal['accent']}; border-radius:4px; padding:1px 4px;"
+            )
 
     def set_visible(self, visible: bool):
         self.layer.visible = visible
@@ -253,59 +265,44 @@ class LayerPanel(QWidget):
         self._live_rows = []     # ordered list[(item, widget)] while streaming live
         self.setObjectName("LayerPanelRoot")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(
-            "QWidget#LayerPanelRoot { background: #0F1523; border-left: 1px solid #1E293B; }"
-        )
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
 
         # Panel Header Bar
-        head = QWidget()
-        head.setStyleSheet("background:#131B2E; border-bottom:1px solid #1E293B;")
-        hl = QHBoxLayout(head)
+        self.head = QWidget()
+        self.head.setObjectName("LayerPanelHead")
+        self.head.setAttribute(Qt.WA_StyledBackground, True)
+        hl = QHBoxLayout(self.head)
         hl.setContentsMargins(12, 8, 10, 8)
         hl.setSpacing(6)
 
         self.title_label = QLabel()
-        self.title_label.setStyleSheet("color:#E2E8F0; font-weight:800; font-size:11px; letter-spacing:1px;")
         hl.addWidget(self.title_label)
 
         self.count_label = QLabel("0")
         self.count_label.setAlignment(Qt.AlignCenter)
         self.count_label.setMinimumWidth(24)
-        self.count_label.setStyleSheet(
-            "background:#1E3A8A; color:#93C5FD; font-weight:700; font-size:11px; "
-            "border-radius:9px; padding:1px 7px;")
         hl.addWidget(self.count_label)
         hl.addStretch(1)
 
-        pill_qss = (
-            "QPushButton { background:#1E293B; color:#CBD5E1; border:1px solid #334155; "
-            "border-radius:5px; padding:3px 9px; font-size:11px; font-weight:600; }"
-            "QPushButton:hover { background:#2563EB; color:#FFFFFF; border-color:#38BDF8; }"
-        )
         self.btn_all_on = QPushButton()
-        self.btn_all_on.setStyleSheet(pill_qss)
         self.btn_all_on.clicked.connect(lambda: self._set_all_visible(True))
         hl.addWidget(self.btn_all_on)
 
         self.btn_all_off = QPushButton()
-        self.btn_all_off.setStyleSheet(pill_qss)
         self.btn_all_off.clicked.connect(lambda: self._set_all_visible(False))
         hl.addWidget(self.btn_all_off)
 
         self.btn_sel_all = QPushButton()
-        self.btn_sel_all.setStyleSheet(pill_qss)
         self.btn_sel_all.clicked.connect(lambda: self._set_all_export(True))
         hl.addWidget(self.btn_sel_all)
 
         self.btn_sel_none = QPushButton()
-        self.btn_sel_none.setStyleSheet(pill_qss)
         self.btn_sel_none.clicked.connect(lambda: self._set_all_export(False))
         hl.addWidget(self.btn_sel_none)
-        lay.addWidget(head)
+        lay.addWidget(self.head)
 
         self.list = QListWidget()
         self.list.setSelectionMode(QListWidget.SingleSelection)
@@ -313,24 +310,58 @@ class LayerPanel(QWidget):
         self.list.setDefaultDropAction(Qt.MoveAction)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._ctx_menu)
-        self.list.setSpacing(3)
-        self.list.setStyleSheet(
-            "QListWidget { background:#0F1523; border:none; outline:0; padding:6px; }"
-            "QListWidget::item { background:transparent; border:none; margin:0px; }"
-            "QListWidget::item:selected { background:transparent; }"
-        )
+        self.list.setSpacing(4)
         self.list.model().rowsMoved.connect(self._on_rows_moved)
         lay.addWidget(self.list, 1)
 
+        self._hint_wrap = QWidget()
+        hw_lay = QVBoxLayout(self._hint_wrap)
+        hw_lay.setContentsMargins(16, 20, 16, 20)
+        hw_lay.addStretch(1)
         self._hint = QLabel()
-        self._hint.setStyleSheet(
-            "color:#64748B; background:#131B2E; border:1px dashed #263248; "
-            "border-radius:10px; margin:14px; padding:16px; font-size:12px;")
         self._hint.setWordWrap(True)
-        lay.addWidget(self._hint)
+        hw_lay.addWidget(self._hint)
+        hw_lay.addStretch(2)
+        lay.addWidget(self._hint_wrap, 1)
 
+        self.apply_theme()
         self.retranslate()
         on_lang_changed(lambda _lang: self.retranslate())
+        on_theme_changed(lambda _theme: self.apply_theme())
+
+    def apply_theme(self):
+        pal = palette()
+        self.setStyleSheet(
+            f"QWidget#LayerPanelRoot {{ background: {pal['bg_surface']}; border-left: 1px solid {pal['border_subtle']}; }}"
+        )
+        self.head.setStyleSheet(
+            f"QWidget#LayerPanelHead {{ background:{pal['bg_surface']}; border-bottom:1px solid {pal['border_subtle']}; }}"
+        )
+        self.title_label.setStyleSheet(
+            f"color:{pal['text_secondary']}; font-weight:800; font-size:11px; letter-spacing:1px;"
+        )
+        self.count_label.setStyleSheet(
+            f"background:{pal['accent_soft']}; color:{pal['accent_text']}; font-weight:700; font-size:11px; "
+            f"border-radius:9px; padding:1px 7px;"
+        )
+        pill_qss = (
+            f"QPushButton {{ background:{pal['bg_elevated']}; color:{pal['text_secondary']}; border:1px solid {pal['border']}; "
+            f"border-radius:6px; padding:3px 9px; font-size:11px; font-weight:600; }}"
+            f"QPushButton:hover {{ background:{pal['accent']}; color:#FFFFFF; border-color:{pal['accent']}; }}"
+        )
+        for b in (self.btn_all_on, self.btn_all_off, self.btn_sel_all, self.btn_sel_none):
+            b.setStyleSheet(pill_qss)
+        self.list.setStyleSheet(
+            f"QListWidget {{ background:{pal['bg_surface']}; border:none; outline:0; padding:6px; }}"
+            "QListWidget::item { background:transparent; border:none; margin:0px; }"
+            "QListWidget::item:selected { background:transparent; }"
+        )
+        self._hint.setStyleSheet(
+            f"color:{pal['text_secondary']}; background:{pal['bg_elevated']}; border:1px dashed {pal['border']}; "
+            f"border-radius:12px; padding:18px; font-size:12px; line-height:1.5;"
+        )
+        for _uid, (_item, row) in self._rows.items():
+            row.apply_theme()
 
     def retranslate(self):
         self.title_label.setText(tr("layers_title"))
@@ -379,7 +410,7 @@ class LayerPanel(QWidget):
         self._doc = None
         self.count_label.setText("0")
         self._hint.setText(tr("layer_live_wait"))
-        self._hint.setVisible(True)
+        self._hint_wrap.setVisible(True)
         self.list.setVisible(False)
         self.list.blockSignals(False)
 
@@ -425,7 +456,7 @@ class LayerPanel(QWidget):
 
         self._rows = {row.layer.uid: (item, row) for item, row in self._live_rows}
         has_layers = bool(new_layers)
-        self._hint.setVisible(not has_layers)
+        self._hint_wrap.setVisible(not has_layers)
         self.list.setVisible(has_layers)
         self.count_label.setText(str(n_new))
         self.list.blockSignals(False)
@@ -462,7 +493,7 @@ class LayerPanel(QWidget):
         self.list.clear()
         self._rows.clear()
         has_layers = bool(self._doc and self._doc.layers)
-        self._hint.setVisible(not has_layers)
+        self._hint_wrap.setVisible(not has_layers)
         self.list.setVisible(has_layers)
         if self._doc:
             self.count_label.setText(str(len(self._doc.layers)))

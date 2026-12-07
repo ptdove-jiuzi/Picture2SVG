@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
 """Settings dialog: Language & Inference, Runtime Environment (Official PyTorch), Model Directory, DeepSeek API, About."""
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -19,11 +24,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from picture2svg.core import env_manager, model_manager
+from picture2svg.core import env_manager, model_manager, updater
 from picture2svg.core.hw_probe import gpu_info, memory_info, recommend_precision
 from picture2svg.i18n import current_lang, set_lang, tr
-from picture2svg.ui.download_bus import DOWNLOAD_BUS, ENV_SCANNER
-from picture2svg.ui.icons import app_icon, app_logo_pixmap
+from picture2svg.ui.animations import fade_in_widget
+from picture2svg.ui.download_bus import DOWNLOAD_BUS, ENV_SCANNER, UPDATE_MANAGER
+from picture2svg.ui.icons import app_icon, app_logo_pixmap, icon_refresh, icon_update
+from picture2svg.ui.theme import current_theme, on_theme_changed, palette, set_theme
 
 
 class _RuntimeProbeThread(QThread):
@@ -186,6 +193,7 @@ class RuntimeWidget(QWidget):
             self.prog_label.setText(DOWNLOAD_BUS.env_text)
 
         self.retranslate()
+        self.apply_theme()
         if ENV_SCANNER.scanned:
             self._populate_detected(ENV_SCANNER.results)
         elif ENV_SCANNER.is_running():
@@ -196,6 +204,28 @@ class RuntimeWidget(QWidget):
             cached = env_manager.get_cached_runtime_status(cur_dir, overlay_dir=ov)
             if not env_manager.resolve_python_exe(cur_dir) or (cached is not None and not cached.get("ok")):
                 ENV_SCANNER.scan()
+
+    def apply_theme(self):
+        p = palette()
+        self.use_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['success']}; color:#FFFFFF; border:1px solid {p['success']}; "
+            "border-radius:6px; padding:4px 12px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['success_hover']}; }}"
+            f"QPushButton:disabled {{ background:{p['bg_elevated']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
+        )
+        self.install_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['accent']}; color:#FFFFFF; border:1px solid {p['accent']}; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['accent_hover']}; }}"
+            f"QPushButton:disabled {{ background:{p['bg_elevated']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
+        )
+        self.found_hint.setStyleSheet(f"color:{p['text_secondary']}; font-size:11px;")
+        self.prog_label.setStyleSheet(f"color:{p['accent_text']}; font-size:11.5px;")
+        self.log_box.setStyleSheet(
+            f"QPlainTextEdit {{ background:{p['bg_input']}; color:{p['text_secondary']}; border:1px solid {p['border']}; "
+            "border-radius:6px; font-family:Consolas, monospace; font-size:11px; }"
+        )
+        self.note_label.setStyleSheet(f"color:{p['text_muted']}; font-size:11px;")
 
     def _overlay_for_dir(self, d: str) -> str:
         ov_dir = str(self.settings.get("runtime_overlay_dir", "") or "").strip()
@@ -236,12 +266,13 @@ class RuntimeWidget(QWidget):
             self.changed.emit()
 
     def _apply_status_info(self, info: dict):
+        p = palette()
         if info.get("ok"):
             self.status_label.setText(f"● {info['summary']}")
-            self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
+            self.status_label.setStyleSheet(f"color:{p['success_text']}; font-weight:600;")
         else:
             self.status_label.setText(f"● {info['summary']}")
-            self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
+            self.status_label.setStyleSheet(f"color:{p['danger_text']}; font-weight:600;")
 
     def _refresh_status(self, force: bool = False):
         d = self.dir_edit.text().strip()
@@ -256,10 +287,11 @@ class RuntimeWidget(QWidget):
             self._apply_status_info({"ok": False, "summary": "Not installed (python.exe not found)"})
             return
         # Show instant placeholder and probe in background QThread so Settings opens in <0.01s!
+        p = palette()
         self.status_label.setText(
             "● 正在后台检测环境依赖…" if current_lang() == "zh" else "● Checking runtime packages in background…"
         )
-        self.status_label.setStyleSheet("color:#38BDF8; font-weight:600;")
+        self.status_label.setStyleSheet(f"color:{p['accent_text']}; font-weight:600;")
         if self._probe_thread is not None and self._probe_thread.isRunning():
             return
         t = _RuntimeProbeThread(d, force_refresh=force, overlay_dir=ov, parent=DOWNLOAD_BUS)
@@ -465,6 +497,19 @@ class ModelWidget(QWidget):
             self.progress_label.setText(DOWNLOAD_BUS.model_text)
 
         self.retranslate()
+        self.apply_theme()
+
+    def apply_theme(self):
+        p = palette()
+        self.dl_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['accent']}; color:#FFFFFF; border:1px solid {p['accent']}; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['accent_hover']}; }}"
+            f"QPushButton:disabled {{ background:{p['bg_elevated']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
+        )
+        self.progress_label.setStyleSheet(f"color:{p['accent_text']}; font-size:11.5px;")
+        self.note_label.setStyleSheet(f"color:{p['text_secondary']}; line-height:1.4;")
+        self._refresh_status()
 
     def retranslate(self):
         self.lbl_dir.setText(tr("lbl_model_dir"))
@@ -490,11 +535,12 @@ class ModelWidget(QWidget):
             self.changed.emit()
 
     def _refresh_status(self):
+        p = palette()
         d = self.dir_edit.text()
         ok, missing = model_manager.validate_model_dir(d)
         if ok:
             self.status_label.setText(tr("model_ok"))
-            self.status_label.setStyleSheet("color:#34D399; font-weight:600;")
+            self.status_label.setStyleSheet(f"color:{p['success_text']}; font-weight:600;")
             if not DOWNLOAD_BUS.is_model_running():
                 self.prog_bar.setValue(100)
         else:
@@ -505,7 +551,7 @@ class ModelWidget(QWidget):
                 self.prog_bar.setValue(pct)
             self.status_label.setText(
                 tr("model_missing", n=len(missing), gb=left, files=", ".join(missing[:3])))
-            self.status_label.setStyleSheet("color:#F87171; font-weight:600;")
+            self.status_label.setStyleSheet(f"color:{p['danger_text']}; font-weight:600;")
 
     def _open_repo(self):
         from PySide6.QtCore import QUrl
@@ -587,6 +633,21 @@ class DiagnosticsWidget(QWidget):
         lay.addWidget(self.text_box, 1)
 
         self.retranslate()
+        self.apply_theme()
+
+    def apply_theme(self):
+        p = palette()
+        self.hint_label.setStyleSheet(f"color:{p['text_secondary']}; font-size:12px;")
+        self.btn_gen.setStyleSheet(
+            f"QPushButton {{ background:{p['accent']}; color:#FFFFFF; border:1px solid {p['accent']}; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['accent_hover']}; }}"
+        )
+        self.status_label.setStyleSheet(f"color:{p['success_text']}; font-size:11.5px; font-weight:600;")
+        self.text_box.setStyleSheet(
+            f"QPlainTextEdit {{ background:{p['bg_input']}; color:{p['text']}; border:1px solid {p['border']}; "
+            "border-radius:6px; font-family:Consolas, 'Courier New', monospace; font-size:11.5px; padding:8px; }"
+        )
 
     def retranslate(self):
         self.hint_label.setText(tr("diag_hint"))
@@ -644,7 +705,7 @@ class SettingsDialog(QDialog):
         self.settings = settings
         self.bridge = bridge if bridge is not None else getattr(parent, "bridge", None)
         self.setWindowIcon(app_icon())
-        self.resize(820, 620)
+        self.resize(880, 640)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._inference_tab(), "")
@@ -656,15 +717,11 @@ class SettingsDialog(QDialog):
         self.diag_widget = DiagnosticsWidget(bridge=self.bridge)
         self.tabs.addTab(self.diag_widget, "")
         self.tabs.addTab(self._about_tab(), "")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
 
         btns = QHBoxLayout()
         btns.addStretch(1)
         self.close_btn = QPushButton()
-        self.close_btn.setStyleSheet(
-            "QPushButton { background:#2563EB; color:#FFFFFF; border:1px solid #38BDF8; "
-            "border-radius:6px; padding:7px 20px; font-weight:700; }"
-            "QPushButton:hover { background:#1D4ED8; }"
-        )
         self.close_btn.clicked.connect(self.accept)
         btns.addWidget(self.close_btn)
 
@@ -675,8 +732,28 @@ class SettingsDialog(QDialog):
         lay.addLayout(btns)
 
         self.retranslate()
+        self.apply_theme()
+        on_theme_changed(self._on_theme_changed)
         if 0 <= initial_tab < self.tabs.count():
             self.tabs.setCurrentIndex(initial_tab)
+        self._did_fade_in = False
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if not self._did_fade_in:
+            self._did_fade_in = True
+            fade_in_widget(self, duration_ms=150)
+
+    def _on_tab_changed(self, idx: int):
+        w = self.tabs.widget(idx)
+        if w is not None:
+            fade_in_widget(w, duration_ms=140)
+
+    def _on_theme_changed(self, _name: str):
+        try:
+            self.apply_theme()
+        except RuntimeError:
+            pass
 
     def _inference_tab(self):
         w = QWidget()
@@ -693,6 +770,15 @@ class SettingsDialog(QDialog):
         self.lang_combo.setCurrentIndex(max(l_idx, 0))
         self.lang_combo.currentIndexChanged.connect(self._on_lang_combo_changed)
         lay.addRow(self.lbl_lang, self.lang_combo)
+
+        self.lbl_theme = QLabel()
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem("", "dark")
+        self.theme_combo.addItem("", "light")
+        t_idx = self.theme_combo.findData(current_theme())
+        self.theme_combo.setCurrentIndex(max(t_idx, 0))
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_combo_changed)
+        lay.addRow(self.lbl_theme, self.theme_combo)
 
         self.lbl_dev = QLabel()
         self.device_combo = QComboBox()
@@ -819,21 +905,84 @@ class SettingsDialog(QDialog):
     def _about_tab(self):
         w = QWidget()
         lay = QVBoxLayout(w)
-        lay.setContentsMargins(20, 20, 20, 20)
+        lay.setContentsMargins(20, 18, 20, 18)
         lay.setSpacing(12)
 
         top = QHBoxLayout()
         logo = QLabel()
-        logo.setPixmap(app_logo_pixmap(56))
+        logo.setPixmap(app_logo_pixmap(54))
         top.addWidget(logo)
-        import picture2svg
-        title = QLabel(
-            f"<div style='font-size:18px;font-weight:800;color:#F8FAFC;'>Picture2SVG</div>"
-            f"<div style='color:#38BDF8;font-size:12px;'>Version {picture2svg.__version__} · MIT Open Source</div>"
-        )
-        title.setTextFormat(Qt.RichText)
-        top.addWidget(title, 1)
+        self.about_title_label = QLabel()
+        self.about_title_label.setTextFormat(Qt.RichText)
+        top.addWidget(self.about_title_label, 1)
         lay.addLayout(top)
+
+        # GitHub Auto-Update Card
+        self.upd_card = QFrame()
+        self.upd_card.setObjectName("UpdateCard")
+        u_lay = QVBoxLayout(self.upd_card)
+        u_lay.setContentsMargins(14, 12, 14, 12)
+        u_lay.setSpacing(8)
+
+        u_head = QHBoxLayout()
+        self.upd_section_label = QLabel()
+        self.upd_section_label.setStyleSheet("font-weight:700; font-size:13px;")
+        u_head.addWidget(self.upd_section_label)
+        u_head.addStretch(1)
+        self.upd_auto_chk = QCheckBox()
+        self.upd_auto_chk.setChecked(bool(self.settings.get("auto_check_updates", True)))
+        self.upd_auto_chk.toggled.connect(self._on_auto_check_toggled)
+        u_head.addWidget(self.upd_auto_chk)
+        u_lay.addLayout(u_head)
+
+        u_meta = QHBoxLayout()
+        u_meta.setSpacing(18)
+        self.upd_cur_lbl = QLabel()
+        self.upd_cur_val = QLabel()
+        self.upd_latest_lbl = QLabel()
+        self.upd_latest_val = QLabel("—")
+        u_meta.addWidget(self.upd_cur_lbl)
+        u_meta.addWidget(self.upd_cur_val)
+        u_meta.addWidget(self.upd_latest_lbl)
+        u_meta.addWidget(self.upd_latest_val)
+        u_meta.addStretch(1)
+        u_lay.addLayout(u_meta)
+
+        u_btns = QHBoxLayout()
+        u_btns.setSpacing(8)
+        self.upd_check_btn = QPushButton()
+        self.upd_check_btn.clicked.connect(lambda: UPDATE_MANAGER.check_updates(silent=False))
+        self.upd_install_btn = QPushButton()
+        self.upd_install_btn.setEnabled(False)
+        self.upd_install_btn.clicked.connect(self._start_github_update)
+        self.upd_open_btn = QPushButton()
+        self.upd_open_btn.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(updater.RELEASES_PAGE))
+        )
+        u_btns.addWidget(self.upd_check_btn)
+        u_btns.addWidget(self.upd_install_btn, 1)
+        u_btns.addWidget(self.upd_open_btn)
+        u_lay.addLayout(u_btns)
+
+        self.upd_prog_bar = QProgressBar()
+        self.upd_prog_bar.setRange(0, 100)
+        self.upd_prog_bar.setValue(0)
+        self.upd_prog_bar.setFixedHeight(14)
+        self.upd_prog_bar.setTextVisible(True)
+        self.upd_prog_bar.setFormat("%p%")
+        u_lay.addWidget(self.upd_prog_bar)
+
+        self.upd_status_label = QLabel()
+        self.upd_status_label.setWordWrap(True)
+        u_lay.addWidget(self.upd_status_label)
+
+        self.upd_notes_box = QPlainTextEdit()
+        self.upd_notes_box.setReadOnly(True)
+        self.upd_notes_box.setMaximumHeight(82)
+        self.upd_notes_box.setVisible(False)
+        u_lay.addWidget(self.upd_notes_box)
+
+        lay.addWidget(self.upd_card)
 
         self.about_body_label = QLabel()
         self.about_body_label.setTextFormat(Qt.RichText)
@@ -841,13 +990,217 @@ class SettingsDialog(QDialog):
         self.about_body_label.setWordWrap(True)
         lay.addWidget(self.about_body_label)
         lay.addStretch(1)
+
+        # Wire UPDATE_MANAGER
+        UPDATE_MANAGER.checkStarted.connect(self._on_upd_check_started)
+        UPDATE_MANAGER.checkFinished.connect(self._on_upd_check_finished)
+        UPDATE_MANAGER.downloadStarted.connect(self._on_upd_dl_started)
+        UPDATE_MANAGER.downloadProgress.connect(self._on_upd_dl_prog)
+        UPDATE_MANAGER.downloadFinished.connect(self._on_upd_dl_finished)
+        if UPDATE_MANAGER.last_release:
+            self._apply_release_info(UPDATE_MANAGER.last_release)
+        if UPDATE_MANAGER.is_checking():
+            self._on_upd_check_started()
+        if UPDATE_MANAGER.is_downloading():
+            self._on_upd_dl_started()
+            self._on_upd_dl_prog(UPDATE_MANAGER.dl_pct, UPDATE_MANAGER.dl_text)
+
         return w
+
+    def _on_auto_check_toggled(self, checked: bool):
+        self.settings["auto_check_updates"] = bool(checked)
+        self.settings.save()
+
+    def _on_theme_combo_changed(self, _index: int):
+        name = self.theme_combo.currentData()
+        if name and name != current_theme():
+            set_theme(name)
+            self.apply_theme()
+
+    def apply_theme(self):
+        p = palette()
+        self.close_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['accent']}; color:#FFFFFF; border:1px solid {p['accent']}; "
+            "border-radius:6px; padding:7px 20px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['accent_hover']}; }}"
+        )
+        self.api_note_label.setStyleSheet(f"color:{p['text_secondary']};")
+        self.upd_card.setStyleSheet(
+            f"QFrame#UpdateCard {{ background:{p['bg_elevated']}; border:1px solid {p['border']}; "
+            "border-radius:10px; }}"
+        )
+        self.upd_cur_val.setStyleSheet(f"color:{p['text']}; font-weight:700;")
+        self.upd_latest_val.setStyleSheet(f"color:{p['accent_text']}; font-weight:700;")
+        self.upd_check_btn.setIcon(icon_refresh(p["text"]))
+        self.upd_install_btn.setIcon(icon_update("#FFFFFF"))
+        self.upd_install_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['success']}; color:#FFFFFF; border:1px solid {p['success']}; "
+            "border-radius:6px; padding:6px 14px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['success_hover']}; }}"
+            f"QPushButton:disabled {{ background:{p['bg_surface']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
+        )
+        self.upd_notes_box.setStyleSheet(
+            f"QPlainTextEdit {{ background:{p['bg_input']}; color:{p['text_secondary']}; border:1px solid {p['border']}; "
+            "border-radius:6px; font-size:11.5px; padding:6px; }"
+        )
+        self.runtime_widget.apply_theme()
+        self.model_widget.apply_theme()
+        self.diag_widget.apply_theme()
+        self._refresh_about_rich_text()
+        if UPDATE_MANAGER.last_release:
+            self._apply_release_info(UPDATE_MANAGER.last_release)
+        else:
+            self.upd_status_label.setStyleSheet(f"color:{p['text_secondary']}; font-size:12px;")
+
+    def _on_upd_check_started(self):
+        p = palette()
+        self.upd_check_btn.setEnabled(False)
+        self.upd_status_label.setText(tr("upd_status_checking"))
+        self.upd_status_label.setStyleSheet(f"color:{p['accent_text']}; font-size:12px;")
+
+    def _on_upd_check_finished(self, info: dict):
+        self.upd_check_btn.setEnabled(True)
+        self._apply_release_info(info or {})
+
+    def _apply_release_info(self, info: dict):
+        p = palette()
+        if not info:
+            return
+        if not info.get("ok"):
+            self.upd_latest_val.setText("—")
+            self.upd_install_btn.setEnabled(False)
+            self.upd_status_label.setText(tr("upd_status_err", err=info.get("error", "Unknown error")))
+            self.upd_status_label.setStyleSheet(f"color:{p['danger_text']}; font-size:12px; font-weight:600;")
+            self.upd_notes_box.setVisible(False)
+            return
+        latest = info.get("latest_version") or "0.0.0"
+        self.upd_latest_val.setText(f"v{latest}")
+        notes = (info.get("notes") or "").strip()
+        if notes:
+            self.upd_notes_box.setPlainText(notes)
+            self.upd_notes_box.setVisible(True)
+        else:
+            self.upd_notes_box.setVisible(False)
+        if info.get("has_update"):
+            self.upd_install_btn.setEnabled(not UPDATE_MANAGER.is_downloading())
+            self.upd_status_label.setText(tr("upd_status_available", ver=latest))
+            self.upd_status_label.setStyleSheet(f"color:{p['success_text']}; font-size:12px; font-weight:700;")
+        else:
+            self.upd_install_btn.setEnabled(False)
+            self.upd_status_label.setText(tr("upd_status_up_to_date", ver=latest))
+            self.upd_status_label.setStyleSheet(f"color:{p['accent_text']}; font-size:12px; font-weight:600;")
+
+    def _start_github_update(self):
+        rel = UPDATE_MANAGER.last_release
+        if not rel or not rel.get("ok"):
+            return
+        UPDATE_MANAGER.start_update(rel)
+
+    def _on_upd_dl_started(self):
+        p = palette()
+        self.upd_install_btn.setEnabled(False)
+        self.upd_check_btn.setEnabled(False)
+        self.upd_prog_bar.setValue(0)
+        self.upd_status_label.setText(tr("upd_downloading"))
+        self.upd_status_label.setStyleSheet(f"color:{p['accent_text']}; font-size:12px;")
+
+    def _on_upd_dl_prog(self, pct: int, msg: str):
+        self.upd_prog_bar.setValue(max(0, min(100, int(pct))))
+        if msg:
+            self.upd_status_label.setText(msg)
+
+    def _on_upd_dl_finished(self, ok: bool, mode: str, detail: str):
+        p = palette()
+        self.upd_check_btn.setEnabled(True)
+        rel = UPDATE_MANAGER.last_release or {}
+        ver = rel.get("latest_version") or ""
+        if not ok:
+            self.upd_install_btn.setEnabled(bool(rel.get("has_update")))
+            self.upd_status_label.setText(detail)
+            self.upd_status_label.setStyleSheet(f"color:{p['danger_text']}; font-size:12px; font-weight:600;")
+            QMessageBox.warning(self, tr("upd_fail_title"), detail)
+            return
+
+        self.upd_prog_bar.setValue(100)
+        self.upd_status_label.setStyleSheet(f"color:{p['success_text']}; font-size:12px; font-weight:700;")
+        if mode == "replace_exe":
+            reply = QMessageBox.question(
+                self,
+                tr("upd_done_restart_title"),
+                tr("upd_done_restart_msg", ver=ver),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.Yes,
+            )
+            if reply == QMessageBox.Yes:
+                ok_apply, err = updater.apply_downloaded_update(mode, detail)
+                if ok_apply:
+                    app = QApplication.instance()
+                    if app is not None:
+                        app.quit()
+                else:
+                    QMessageBox.warning(self, tr("upd_fail_title"), err)
+        elif mode == "run_installer":
+            reply = QMessageBox.question(
+                self,
+                tr("upd_done_restart_title"),
+                tr("upd_done_setup_msg", ver=ver),
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.Yes,
+            )
+            if reply == QMessageBox.Yes:
+                ok_apply, err = updater.apply_downloaded_update(mode, detail)
+                if ok_apply:
+                    app = QApplication.instance()
+                    if app is not None:
+                        app.quit()
+                else:
+                    QMessageBox.warning(self, tr("upd_fail_title"), err)
+        else:
+            QMessageBox.information(
+                self,
+                tr("upd_done_restart_title"),
+                tr("upd_done_dev_msg", path=detail),
+            )
+
+    def _refresh_about_rich_text(self):
+        import picture2svg
+        p = palette()
+        self.about_title_label.setText(
+            f"<div style='font-size:18px;font-weight:800;color:{p['text']};'>Picture2SVG</div>"
+            f"<div style='color:{p['accent_text']};font-size:12px;'>Version {picture2svg.__version__} · MIT Open Source</div>"
+        )
+        link_c = p["accent_text"]
+        if current_lang() == "zh":
+            body = (
+                "把位图变成<b>可编辑的分层矢量 SVG</b>：模型逐笔重绘，像 Photoshop 一样管理图层，"
+                "支持 A/B 滑动对比、直接导出 SVG / 分层 PSD / PNG，并支持 DeepSeek AI 智能命名。<br><br>"
+                "<b>模型来源声明 (Attribution)</b><br>"
+                f"• 推理模型：<a style='color:{link_c};' href='https://huggingface.co/baidu/Unlimited-SVG'>"
+                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
+                f"• 官方代码：<a style='color:{link_c};' href='https://github.com/baidu/Unlimited-SVG'>"
+                "github.com/baidu/Unlimited-SVG</a>（架构基于 DeepSeek-OCR）<br>"
+                "• 运行环境与模型权重均不由本软件内置，由用户在设置中通过官方仓库直链下载配置。"
+            )
+        else:
+            body = (
+                "Turn any raster image into <b>structured, editable, layered SVG</b>: "
+                "stroke-by-stroke vector redraw, Photoshop-style layer management, interactive A/B comparison, "
+                "direct Layered PSD / SVG / PNG export, and DeepSeek AI smart layer naming.<br><br>"
+                "<b>Model Attribution</b><br>"
+                f"• Inference Model: <a style='color:{link_c};' href='https://huggingface.co/baidu/Unlimited-SVG'>"
+                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
+                f"• Official Repository: <a style='color:{link_c};' href='https://github.com/baidu/Unlimited-SVG'>"
+                "github.com/baidu/Unlimited-SVG</a> (Built on DeepSeek-OCR)<br>"
+                "• Runtime environments and model weights are NOT bundled; users configure and download them directly from official repositories."
+            )
+        self.about_body_label.setText(body)
 
     def _on_lang_combo_changed(self, _index: int):
         set_lang(self.lang_combo.currentData())
         self.retranslate()
 
     def retranslate(self):
+        import picture2svg
         self.setWindowTitle(tr("settings_title"))
         self.tabs.setTabText(0, tr("tab_general"))
         self.tabs.setTabText(1, tr("tab_env"))
@@ -858,19 +1211,23 @@ class SettingsDialog(QDialog):
         self.close_btn.setText(tr("btn_close"))
 
         self.lbl_lang.setText(tr("lbl_language"))
+        self.lbl_theme.setText(tr("lbl_theme"))
+        self.theme_combo.setItemText(0, tr("theme_opt_dark"))
+        self.theme_combo.setItemText(1, tr("theme_opt_light"))
         self.lbl_dev.setText(tr("lbl_device"))
         self.device_combo.setItemText(0, tr("dev_auto"))
         self.device_combo.setItemText(1, tr("dev_cpu"))
         self.device_combo.setItemText(2, tr("dev_cuda"))
 
         gi = gpu_info()
+        p = palette()
         if gi["cuda_available"]:
             self.gpu_label.setText(
                 tr("gpu_probe_ok", name=gi["name"], vram=gi["vram_gb"], cuda="12.4"))
-            self.gpu_label.setStyleSheet("color:#34D399; font-size:11px; font-weight:600;")
+            self.gpu_label.setStyleSheet(f"color:{p['success_text']}; font-size:11px; font-weight:600;")
         else:
             self.gpu_label.setText(tr("gpu_probe_none", cuda="12.4"))
-            self.gpu_label.setStyleSheet("color:#38BDF8; font-size:11px;")
+            self.gpu_label.setStyleSheet(f"color:{p['accent_text']}; font-size:11px;")
 
         self.lbl_prec.setText(tr("lbl_precision"))
         self.prec_combo.setItemText(0, tr("prec_auto"))
@@ -910,30 +1267,19 @@ class SettingsDialog(QDialog):
         self.btn_test_api.setText(tr("btn_test_api"))
         self.api_note_label.setText(tr("api_note"))
 
-        if current_lang() == "zh":
-            body = (
-                "把位图变成<b>可编辑的分层矢量 SVG</b>：模型逐笔重绘，像 Photoshop 一样管理图层，"
-                "支持 A/B 滑动对比、直接导出 SVG / 分层 PSD / PNG，并支持 DeepSeek AI 智能命名。<br><br>"
-                "<b>模型来源声明 (Attribution)</b><br>"
-                "• 推理模型：<a style='color:#38BDF8;' href='https://huggingface.co/baidu/Unlimited-SVG'>"
-                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
-                "• 官方代码：<a style='color:#38BDF8;' href='https://github.com/baidu/Unlimited-SVG'>"
-                "github.com/baidu/Unlimited-SVG</a>（架构基于 DeepSeek-OCR）<br>"
-                "• 运行环境与模型权重均不由本软件内置，由用户在设置中通过官方仓库直链下载配置。"
-            )
-        else:
-            body = (
-                "Turn any raster image into <b>structured, editable, layered SVG</b>: "
-                "stroke-by-stroke vector redraw, Photoshop-style layer management, interactive A/B comparison, "
-                "direct Layered PSD / SVG / PNG export, and DeepSeek AI smart layer naming.<br><br>"
-                "<b>Model Attribution</b><br>"
-                "• Inference Model: <a style='color:#38BDF8;' href='https://huggingface.co/baidu/Unlimited-SVG'>"
-                "baidu/Unlimited-SVG</a> (Baidu Inc., MIT License, 3.34B / 0.5B activated)<br>"
-                "• Official Repository: <a style='color:#38BDF8;' href='https://github.com/baidu/Unlimited-SVG'>"
-                "github.com/baidu/Unlimited-SVG</a> (Built on DeepSeek-OCR)<br>"
-                "• Runtime environments and model weights are NOT bundled; users configure and download them directly from official repositories."
-            )
-        self.about_body_label.setText(body)
+        self.upd_section_label.setText(tr("upd_section"))
+        self.upd_auto_chk.setText(tr("upd_auto_check"))
+        self.upd_cur_lbl.setText(tr("upd_cur_ver"))
+        self.upd_cur_val.setText(f"v{picture2svg.__version__}")
+        self.upd_latest_lbl.setText(tr("upd_latest_ver"))
+        self.upd_check_btn.setText(tr("upd_btn_check"))
+        self.upd_install_btn.setText(tr("upd_btn_install"))
+        self.upd_open_btn.setText(tr("upd_btn_open"))
+        if UPDATE_MANAGER.last_release:
+            self._apply_release_info(UPDATE_MANAGER.last_release)
+        elif not UPDATE_MANAGER.is_checking():
+            self.upd_status_label.setText(tr("upd_status_idle"))
+        self._refresh_about_rich_text()
 
     def _refresh_models(self):
         from picture2svg.core.deepseek import DeepSeekClient
@@ -966,6 +1312,10 @@ class SettingsDialog(QDialog):
     def accept(self):
         s = self.settings
         set_lang(self.lang_combo.currentData())
+        t_name = self.theme_combo.currentData()
+        if t_name:
+            set_theme(t_name)
+        s["auto_check_updates"] = bool(self.upd_auto_chk.isChecked())
         s["device"] = self.device_combo.currentData()
         s["precision"] = self.prec_combo.currentData()
         s["resolution"] = self.res_combo.currentData()

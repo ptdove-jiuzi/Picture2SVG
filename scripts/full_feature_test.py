@@ -59,7 +59,7 @@ assert dlg.tabs.tabText(1) == "Runtime Environment"
 assert dlg.tabs.tabText(2) == "Model Directory"
 assert dlg.tabs.tabText(3) == "DeepSeek API"
 assert dlg.tabs.tabText(4) == "Diagnostics"
-assert dlg.tabs.tabText(5) == "About"
+assert dlg.tabs.tabText(5) == "Updates && About"
 
 # Grab screenshots of each Settings tab in English
 for idx, tname in enumerate(["general", "runtime", "model", "api", "diag", "about"]):
@@ -78,7 +78,7 @@ assert dlg.tabs.tabText(1) == "运行环境 (PyTorch)"
 assert dlg.tabs.tabText(2) == "模型目录"
 assert dlg.tabs.tabText(3) == "DeepSeek API"
 assert dlg.tabs.tabText(4) == "故障诊断"
-assert dlg.tabs.tabText(5) == "关于"
+assert dlg.tabs.tabText(5) == "更新与关于"
 dlg.grab().save(os.path.join(out_dir, "settings_zh_general.png"))
 
 # Switch back to English in dialog
@@ -384,11 +384,12 @@ SETTINGS.update(orig_settings_copy)
 SETTINGS["language"] = "en"
 SETTINGS.save()
 
-from picture2svg.ui.download_bus import ENV_SCANNER  # noqa: E402
+from picture2svg.ui.download_bus import ENV_SCANNER, UPDATE_MANAGER  # noqa: E402
 if dlg.runtime_widget._probe_thread and dlg.runtime_widget._probe_thread.isRunning():
     dlg.runtime_widget._probe_thread.wait(10000)
 if ENV_SCANNER._thread and ENV_SCANNER._thread.isRunning():
     ENV_SCANNER._thread.wait(15000)
+UPDATE_MANAGER.wait_all(10000)
 dlg.close()
 wiz.close()
 win.close()

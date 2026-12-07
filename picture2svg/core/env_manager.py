@@ -444,7 +444,7 @@ class RuntimeInstaller:
         # Check size & Range support; use multi-connection downloader for >=32 MB files
         if resumable:
             try:
-                with requests.get(url, headers={"Range": "bytes=0-0", "User-Agent": "Picture2SVG/0.9.2"},
+                with requests.get(url, headers={"Range": "bytes=0-0", "User-Agent": "Picture2SVG/0.9.2.1"},
                                   stream=True, timeout=(15, 30), allow_redirects=True) as pr:
                     if pr.status_code == 206:
                         m_tot = re.search(r"/(\d+)\s*$", pr.headers.get("Content-Range", ""))

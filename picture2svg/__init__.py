@@ -4,7 +4,7 @@
 Model: https://huggingface.co/baidu/Unlimited-SVG  (MIT License, Baidu Inc.)
 Code:   MIT License. The model weights are NOT bundled with this software.
 """
-__version__ = "0.9.2"
+__version__ = "0.9.2.1"
 APP_NAME = "Picture2SVG"
 MODEL_REPO_ID = "baidu/Unlimited-SVG"
 MODEL_HOMEPAGE = "https://github.com/baidu/Unlimited-SVG"

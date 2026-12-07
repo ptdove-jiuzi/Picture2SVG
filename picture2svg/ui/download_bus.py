@@ -8,10 +8,10 @@ on SettingsDialog while downloads are active:
      for 'Runtime Environment' and 'Model Download';
   3. Re-opening SettingsDialog seamlessly re-attaches to the live progress & logs.
 """
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional
 from PySide6.QtCore import QObject, QThread, Signal
 
-from picture2svg.core import env_discovery, env_manager, model_manager
+from picture2svg.core import env_discovery, env_manager, model_manager, updater
 from picture2svg.settings import SETTINGS
 
 TOTAL_MODEL_BYTES = sum(model_manager.REQUIRED_FILES.values())
@@ -327,5 +327,117 @@ class EnvScanner(QObject):
         self.scanned = True
         self.scanFinished.emit(self.results, self.model_dirs)
 
+    def wait(self, ms: int = 5000) -> None:
+        if self._thread is not None and self._thread.isRunning():
+            self._thread.wait(ms)
+
 
 ENV_SCANNER = EnvScanner()
+
+
+class _UpdateCheckThread(QThread):
+    finishedCheck = Signal(dict)
+
+    def run(self):
+        res = updater.check_latest_release()
+        self.finishedCheck.emit(res)
+
+
+class _UpdateDownloadThread(QThread):
+    progress = Signal(int, str)
+    finishedDownload = Signal(bool, str, str)
+
+    def __init__(self, release_info: dict):
+        super().__init__()
+        self.release_info = dict(release_info)
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
+
+    def run(self):
+        ok, mode_or_err, dest = updater.download_update(
+            self.release_info,
+            progress=self.progress.emit,
+            should_cancel=lambda: self._cancel,
+        )
+        self.finishedDownload.emit(ok, mode_or_err, dest)
+
+
+class UpdateManager(QObject):
+    """App-lifetime manager for GitHub update checking and one-click downloading."""
+    checkStarted = Signal()
+    checkFinished = Signal(dict)
+    downloadStarted = Signal()
+    downloadProgress = Signal(int, str)
+    downloadFinished = Signal(bool, str, str)
+
+    def __init__(self):
+        super().__init__()
+        self._check_thread: Optional[_UpdateCheckThread] = None
+        self._dl_thread: Optional[_UpdateDownloadThread] = None
+        self.last_release: Optional[Dict[str, object]] = None
+        self.checking: bool = False
+        self.downloading: bool = False
+        self.last_silent: bool = False
+        self.dl_pct: int = 0
+        self.dl_text: str = ""
+
+    def is_checking(self) -> bool:
+        return bool(self.checking)
+
+    def is_downloading(self) -> bool:
+        return bool(self.downloading)
+
+    def check_updates(self, silent: bool = False) -> None:
+        if self._check_thread is not None and self._check_thread.isRunning():
+            return
+        self.checking = True
+        self.last_silent = silent
+        t = _UpdateCheckThread(self)
+        t.finishedCheck.connect(self._on_checked)
+        self._check_thread = t
+        self.checkStarted.emit()
+        t.start()
+
+    def _on_checked(self, info: dict) -> None:
+        self.checking = False
+        self.last_release = dict(info or {})
+        self.checkFinished.emit(self.last_release)
+
+    def start_update(self, release_info: Optional[dict] = None) -> None:
+        if self._dl_thread is not None and self._dl_thread.isRunning():
+            return
+        rel = release_info or self.last_release
+        if not rel or not rel.get("ok"):
+            return
+        self.downloading = True
+        self.dl_pct = 0
+        self.dl_text = ""
+        t = _UpdateDownloadThread(rel)
+        t.progress.connect(self._on_dl_prog)
+        t.finishedDownload.connect(self._on_downloaded)
+        self._dl_thread = t
+        self.downloadStarted.emit()
+        t.start()
+
+    def _on_dl_prog(self, pct: int, text: str) -> None:
+        self.dl_pct = max(0, min(100, int(pct)))
+        self.dl_text = text or ""
+        self.downloadProgress.emit(self.dl_pct, self.dl_text)
+
+    def cancel_update(self) -> None:
+        if self._dl_thread is not None:
+            self._dl_thread.cancel()
+
+    def _on_downloaded(self, ok: bool, mode_or_err: str, dest: str) -> None:
+        self.downloading = False
+        self.downloadFinished.emit(ok, mode_or_err, dest)
+
+    def wait_all(self, ms: int = 5000) -> None:
+        for t in (self._check_thread, self._dl_thread):
+            if t is not None and t.isRunning():
+                t.wait(ms)
+
+
+UPDATE_MANAGER = UpdateManager()
