@@ -8,10 +8,11 @@ on SettingsDialog while downloads are active:
      for 'Runtime Environment' and 'Model Download';
   3. Re-opening SettingsDialog seamlessly re-attaches to the live progress & logs.
 """
-from typing import List, Optional
+from typing import Callable, List, Optional
 from PySide6.QtCore import QObject, QThread, Signal
 
-from picture2svg.core import env_manager, model_manager
+from picture2svg.core import env_discovery, env_manager, model_manager
+from picture2svg.settings import SETTINGS
 
 TOTAL_MODEL_BYTES = sum(model_manager.REQUIRED_FILES.values())
 
@@ -21,29 +22,27 @@ class _EnvWorkerThread(QThread):
     progress = Signal(int, str)
     finishedResult = Signal(bool, str)
 
-    def __init__(self, runtime_dir: str, profile: str, use_mirror: bool):
+    def __init__(self, job_factory: Callable, is_reuse: bool = False):
         super().__init__()
-        self.runtime_dir = runtime_dir
-        self.profile = profile
-        self.use_mirror = use_mirror
+        self.job_factory = job_factory
+        self.is_reuse = is_reuse
+        self.result = {}
         self._cancel = False
-        self._installer = None
+        self._job = None
 
     def cancel(self):
         self._cancel = True
-        if self._installer:
-            self._installer.cancel()
+        if self._job:
+            self._job.cancel()
 
     def run(self):
-        self._installer = env_manager.RuntimeInstaller(
-            runtime_dir=self.runtime_dir,
-            profile=self.profile,
-            use_pypi_mirror=self.use_mirror,
+        self._job = self.job_factory(
             on_log=self.logLine.emit,
             on_progress=self.progress.emit,
             should_cancel=lambda: self._cancel,
         )
-        ok, summary = self._installer.run()
+        ok, summary = self._job.run()
+        self.result = getattr(self._job, "result", {}) or {}
         self.finishedResult.emit(ok, summary)
 
 
@@ -86,15 +85,30 @@ class _ModelWorkerThread(QThread):
                     pct,
                     f"Starting model download ({have_all/1e6:.0f} / {TOTAL_MODEL_BYTES/1e6:.0f} MB)…",
                 )
+            elif kind == "probe":
+                res = info.get("results") or []
+                parts = [f"{s} {sp:.1f}" for s, sp in res if sp > 0]
+                best = res[0][0] if res else self.source
+                msg = f"Speed test: {' · '.join(parts)} MB/s -> using {best}" if parts else f"Using source {best}"
+                self.progress.emit(1, msg)
             elif kind == "progress":
                 done = int(info.get("done", 0))
                 total = int(info.get("total", 0))
+                ov_done = info.get("overall_done")
+                ov_total = info.get("overall_total") or TOTAL_MODEL_BYTES
                 spd = float(info.get("speed", 0.0)) / 1e6
-                overall_done = self._completed_bytes_before(name, done)
-                pct = max(1, min(99, int(100 * overall_done / max(TOTAL_MODEL_BYTES, 1))))
+                conns = int(info.get("conns", 1) or 1)
+                src = str(info.get("source", "") or self.source)
+                if ov_done is None:
+                    ov_done = self._completed_bytes_before(name, done)
+                pct = max(1, min(99, int(100 * int(ov_done) / max(int(ov_total), 1))))
+                rem_bytes = max(0, int(ov_total) - int(ov_done))
+                eta_s = (rem_bytes / float(info.get("speed", 0.0))) if float(info.get("speed", 0.0)) > 1e4 else 0
+                eta_txt = f" · ETA {int(eta_s // 60)}m{int(eta_s % 60):02d}s" if eta_s > 0 else ""
+                conn_txt = f" · {conns} conn" if conns > 1 else ""
                 self.progress.emit(
                     pct,
-                    f"{name}: {done/1e6:.0f}/{total/1e6:.0f} MB ({spd:.1f} MB/s)",
+                    f"{name}: {done/1e6:.0f}/{total/1e6:.0f} MB{conn_txt} · {spd:.1f} MB/s{eta_txt} · {src}",
                 )
             elif kind == "file_done":
                 overall_done = self._completed_bytes_before("", 0)
@@ -114,11 +128,13 @@ class _ModelWorkerThread(QThread):
                 )
 
         try:
+            conns = int(SETTINGS.get("download_connections", 8) or 8)
             dl = model_manager.ModelDownloader(
                 self.model_dir,
                 self.source,
                 progress=cb,
                 should_cancel=lambda: self._cancel,
+                connections=conns,
             )
             ok = dl.run()
             self.finishedResult.emit(
@@ -163,7 +179,37 @@ class DownloadBus(QObject):
         self.env_text = "Initializing runtime installer…"
         self.env_logs.clear()
 
-        t = _EnvWorkerThread(runtime_dir, profile, use_mirror)
+        def _make(**kw):
+            return env_manager.RuntimeInstaller(
+                runtime_dir=runtime_dir,
+                profile=profile,
+                use_pypi_mirror=use_mirror,
+                **kw,
+            )
+
+        t = _EnvWorkerThread(_make, is_reuse=False)
+        t.logLine.connect(self._on_env_log)
+        t.progress.connect(self._on_env_prog)
+        t.finishedResult.connect(self._on_env_done)
+        self._env_thread = t
+        self.envStarted.emit()
+        t.start()
+
+    def start_env_reuse(self, candidate: dict, use_mirror: bool):
+        if self.is_env_running():
+            return
+        self.env_pct = 0
+        self.env_text = f"Configuring {candidate.get('label', 'environment')}…"
+        self.env_logs.clear()
+
+        def _make(**kw):
+            return env_manager.RuntimeReuser(
+                candidate=candidate,
+                use_pypi_mirror=use_mirror,
+                **kw,
+            )
+
+        t = _EnvWorkerThread(_make, is_reuse=True)
         t.logLine.connect(self._on_env_log)
         t.progress.connect(self._on_env_prog)
         t.finishedResult.connect(self._on_env_done)
@@ -183,6 +229,23 @@ class DownloadBus(QObject):
         self.envProgress.emit(self.env_pct, text)
 
     def _on_env_done(self, ok: bool, summary: str):
+        if ok and self._env_thread is not None:
+            if self._env_thread.is_reuse:
+                res = self._env_thread.result or {}
+                env_dir = res.get("env_dir", "")
+                if env_dir:
+                    SETTINGS["runtime_dir"] = env_dir
+                    SETTINGS["runtime_overlay_dir"] = res.get("overlay_dir", "")
+                    SETTINGS["runtime_overlay_for"] = env_manager.normalize_runtime_dir(env_dir)
+                    SETTINGS["runtime_source"] = res.get("label", "reused")
+                    SETTINGS.save()
+                    env_manager.invalidate_runtime_cache()
+            else:
+                SETTINGS["runtime_overlay_dir"] = ""
+                SETTINGS["runtime_overlay_for"] = ""
+                SETTINGS["runtime_source"] = "installed"
+                SETTINGS.save()
+                env_manager.invalidate_runtime_cache()
         self.env_pct = 100 if ok else self.env_pct
         self.env_text = summary
         self.envFinished.emit(ok, summary)
@@ -216,3 +279,53 @@ class DownloadBus(QObject):
 
 
 DOWNLOAD_BUS = DownloadBus()
+
+
+class _EnvScanThread(QThread):
+    progressText = Signal(str)
+    finishedScan = Signal(list, list)
+
+    def run(self):
+        envs = env_discovery.discover_envs(progress=self.progressText.emit)
+        roots = [str(e.get("app_root", "")) for e in envs if e.get("app_root")]
+        models = env_discovery.discover_model_dirs(roots)
+        self.finishedScan.emit(envs, models)
+
+
+class EnvScanner(QObject):
+    """App-lifetime background scanner for existing ComfyUI/Conda/AI environments & models."""
+    scanStarted = Signal()
+    scanProgress = Signal(str)
+    scanFinished = Signal(list, list)
+
+    def __init__(self):
+        super().__init__()
+        self._thread: Optional[_EnvScanThread] = None
+        self.results: List[dict] = []
+        self.model_dirs: List[str] = []
+        self.scanned: bool = False
+
+    def is_running(self) -> bool:
+        return self._thread is not None and self._thread.isRunning()
+
+    def scan(self, force: bool = False):
+        if self.is_running():
+            return
+        if self.scanned and not force:
+            self.scanFinished.emit(self.results, self.model_dirs)
+            return
+        t = _EnvScanThread(self)
+        t.progressText.connect(self.scanProgress)
+        t.finishedScan.connect(self._on_done)
+        self._thread = t
+        self.scanStarted.emit()
+        t.start()
+
+    def _on_done(self, envs: list, models: list):
+        self.results = list(envs or [])
+        self.model_dirs = list(models or [])
+        self.scanned = True
+        self.scanFinished.emit(self.results, self.model_dirs)
+
+
+ENV_SCANNER = EnvScanner()

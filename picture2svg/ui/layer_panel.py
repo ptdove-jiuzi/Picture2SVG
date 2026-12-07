@@ -111,6 +111,22 @@ class LayerRowWidget(QWidget):
         self.retranslate()
         self._set_eye(layer.visible)
 
+    def rebind(self, layer):
+        """Rebind this existing row widget to a refreshed Layer object without recreating the widget."""
+        self.layer = layer
+        if not self._editing:
+            self.name_label.setText(layer.name)
+        self.meta_label.setText(self._meta_text())
+        col = self._primary_color()
+        if col:
+            self.swatch_label.setStyleSheet(
+                f"background:{col}; border:1px solid rgba(255,255,255,0.35); border-radius:5px;")
+            self.swatch_label.setVisible(True)
+        else:
+            self.swatch_label.setVisible(False)
+        self.set_visible(layer.visible)
+        self.set_export_checked(layer.export)
+
     def _primary_color(self) -> str:
         cols = self.layer.meta.get("colors", [])
         for c in cols:
@@ -233,6 +249,8 @@ class LayerPanel(QWidget):
         super().__init__(parent)
         self._doc = None
         self._rows = {}          # layer.uid -> (item, widget)
+        self._live = False
+        self._live_rows = []     # ordered list[(item, widget)] while streaming live
         self.setObjectName("LayerPanelRoot")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(
@@ -324,12 +342,118 @@ class LayerPanel(QWidget):
         self.btn_sel_all.setToolTip(tr("select_all_tip"))
         self.btn_sel_none.setText(tr("select_none"))
         self.btn_sel_none.setToolTip(tr("select_none_tip"))
-        self._hint.setText(tr("layer_empty_hint"))
+        self._hint.setText(tr("layer_live_wait") if self._live else tr("layer_empty_hint"))
         for _uid, (_item, row) in self._rows.items():
             row.retranslate()
 
     # ------------------------------------------------------------------ API
+    def _make_row(self, layer):
+        item = QListWidgetItem()
+        item.setSizeHint(QSize(0, 52))
+        row = LayerRowWidget(layer, None)
+        row.visibilityChanged.connect(self._on_visibility)
+        row.soloRequested.connect(self._on_solo)
+        row.renameRequested.connect(self._on_rename)
+        row.exportChanged.connect(self._on_export)
+        row.rowClicked.connect(self._on_row_click)
+        return item, row
+
+    @staticmethod
+    def _carry_over_state(old_layers, new_layers):
+        for i, new_l in enumerate(new_layers):
+            if i < len(old_layers):
+                old_l = old_layers[i]
+                new_l.visible = old_l.visible
+                new_l.export = old_l.export
+                if old_l.custom_named:
+                    new_l.name = old_l.name
+                    new_l.custom_named = True
+
+    def begin_live(self):
+        self._live = True
+        self.list.setDragDropMode(QListWidget.NoDragDrop)
+        self.list.blockSignals(True)
+        self.list.clear()
+        self._rows.clear()
+        self._live_rows.clear()
+        self._doc = None
+        self.count_label.setText("0")
+        self._hint.setText(tr("layer_live_wait"))
+        self._hint.setVisible(True)
+        self.list.setVisible(False)
+        self.list.blockSignals(False)
+
+    def update_live(self, doc):
+        if not self._live:
+            self.begin_live()
+        old_layers = list(self._doc.layers) if self._doc else []
+        if doc and old_layers:
+            self._carry_over_state(old_layers, doc.layers)
+        self._doc = doc
+
+        sb = self.list.verticalScrollBar()
+        at_bottom = (sb.value() >= sb.maximum() - 4) if sb else True
+
+        new_layers = list(doc.layers) if doc else []
+        n_old = len(self._live_rows)
+        n_new = len(new_layers)
+        thumbs_to_render = []
+
+        self.list.blockSignals(True)
+        for i in range(min(n_old, n_new)):
+            _item, row = self._live_rows[i]
+            layer = new_layers[i]
+            prev_nodes = old_layers[i].meta.get("nodes", 0) if i < len(old_layers) else -1
+            row.rebind(layer)
+            if i >= n_new - 2 or layer.meta.get("nodes", 0) != prev_nodes:
+                thumbs_to_render.append(layer)
+
+        for i in range(n_old, n_new):
+            layer = new_layers[i]
+            item, row = self._make_row(layer)
+            self.list.addItem(item)
+            self.list.setItemWidget(item, row)
+            self._live_rows.append((item, row))
+            thumbs_to_render.append(layer)
+
+        if n_old > n_new:
+            for _ in range(n_old - n_new):
+                item, _row = self._live_rows.pop()
+                r = self.list.row(item)
+                if r >= 0:
+                    self.list.takeItem(r)
+
+        self._rows = {row.layer.uid: (item, row) for item, row in self._live_rows}
+        has_layers = bool(new_layers)
+        self._hint.setVisible(not has_layers)
+        self.list.setVisible(has_layers)
+        self.count_label.setText(str(n_new))
+        self.list.blockSignals(False)
+
+        if self._doc and thumbs_to_render:
+            self._render_layer_thumbs(thumbs_to_render)
+
+        if at_bottom and has_layers:
+            self.list.scrollToBottom()
+
+    def end_live(self, final_doc):
+        old_layers = list(self._doc.layers) if self._doc else []
+        if final_doc is not None and old_layers:
+            self._carry_over_state(old_layers, final_doc.layers)
+        self._live = False
+        self._live_rows.clear()
+        self.list.setDragDropMode(QListWidget.InternalMove)
+        self._hint.setText(tr("layer_empty_hint"))
+        self.set_document(final_doc)
+        if final_doc is not None:
+            self.refresh_thumbnails()
+
     def set_document(self, doc):
+        if self._live:
+            self._live = False
+            self._live_rows.clear()
+            self.list.setDragDropMode(QListWidget.InternalMove)
+            self._hint.setText(tr("layer_empty_hint"))
         self._doc = doc
         self.rebuild(thumbs=False)
 
@@ -343,14 +467,7 @@ class LayerPanel(QWidget):
         if self._doc:
             self.count_label.setText(str(len(self._doc.layers)))
             for layer in self._doc.layers:
-                item = QListWidgetItem()
-                item.setSizeHint(QSize(0, 52))
-                row = LayerRowWidget(layer, None)
-                row.visibilityChanged.connect(self._on_visibility)
-                row.soloRequested.connect(self._on_solo)
-                row.renameRequested.connect(self._on_rename)
-                row.exportChanged.connect(self._on_export)
-                row.rowClicked.connect(self._on_row_click)
+                item, row = self._make_row(layer)
                 self.list.addItem(item)
                 self.list.setItemWidget(item, row)
                 self._rows[layer.uid] = (item, row)
@@ -446,11 +563,13 @@ class LayerPanel(QWidget):
         menu = QMenu(self)
         act_solo = menu.addAction(tr("ctx_solo"))
         act_vis = menu.addAction(tr("ctx_hide") if layer.visible else tr("ctx_show"))
-        menu.addSeparator()
-        act_up = menu.addAction(tr("ctx_up"))
-        act_down = menu.addAction(tr("ctx_down"))
-        menu.addSeparator()
-        act_del = menu.addAction(tr("ctx_delete"))
+        act_up = act_down = act_del = None
+        if not self._live:
+            menu.addSeparator()
+            act_up = menu.addAction(tr("ctx_up"))
+            act_down = menu.addAction(tr("ctx_down"))
+            menu.addSeparator()
+            act_del = menu.addAction(tr("ctx_delete"))
         chosen = menu.exec(self.list.mapToGlobal(pos))
         if chosen is None:
             return
@@ -458,11 +577,11 @@ class LayerPanel(QWidget):
             self._on_solo(layer)
         elif chosen == act_vis:
             self._on_visibility(layer, not layer.visible)
-        elif chosen == act_up:
+        elif act_up is not None and chosen == act_up:
             self.move_layer(layer, -1)
-        elif chosen == act_down:
+        elif act_down is not None and chosen == act_down:
             self.move_layer(layer, +1)
-        elif chosen == act_del:
+        elif act_del is not None and chosen == act_del:
             self.layerContextMenu.emit(layer, pos)
 
     def move_layer(self, layer, delta: int):
@@ -482,11 +601,11 @@ class LayerPanel(QWidget):
         self.rebuild(thumbs=True)
         self.layerReordered.emit(order)
 
-    def refresh_thumbnails(self):
+    def _render_layer_thumbs(self, layers):
         if not self._doc:
             return
         from picture2svg.svg.render import rasterize
-        for layer in self._doc.layers:
+        for layer in layers:
             entry = self._rows.get(layer.uid)
             if not entry:
                 continue
@@ -499,3 +618,8 @@ class LayerPanel(QWidget):
                 self.set_thumbnail(layer, pm)
             except Exception:
                 continue
+
+    def refresh_thumbnails(self):
+        if not self._doc:
+            return
+        self._render_layer_thumbs(self._doc.layers)

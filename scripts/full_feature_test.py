@@ -53,15 +53,16 @@ dlg.show()
 app.processEvents()
 
 assert dlg.windowTitle() == "Settings — Picture2SVG", dlg.windowTitle()
-assert dlg.tabs.count() == 5
+assert dlg.tabs.count() == 6
 assert dlg.tabs.tabText(0) == "Inference && Language"
 assert dlg.tabs.tabText(1) == "Runtime Environment"
 assert dlg.tabs.tabText(2) == "Model Directory"
 assert dlg.tabs.tabText(3) == "DeepSeek API"
-assert dlg.tabs.tabText(4) == "About"
+assert dlg.tabs.tabText(4) == "Diagnostics"
+assert dlg.tabs.tabText(5) == "About"
 
 # Grab screenshots of each Settings tab in English
-for idx, tname in enumerate(["general", "runtime", "model", "api", "about"]):
+for idx, tname in enumerate(["general", "runtime", "model", "api", "diag", "about"]):
     dlg.tabs.setCurrentIndex(idx)
     app.processEvents()
     dlg.grab().save(os.path.join(out_dir, f"settings_en_{tname}.png"))
@@ -76,7 +77,8 @@ assert dlg.tabs.tabText(0) == "推理与语言"
 assert dlg.tabs.tabText(1) == "运行环境 (PyTorch)"
 assert dlg.tabs.tabText(2) == "模型目录"
 assert dlg.tabs.tabText(3) == "DeepSeek API"
-assert dlg.tabs.tabText(4) == "关于"
+assert dlg.tabs.tabText(4) == "故障诊断"
+assert dlg.tabs.tabText(5) == "关于"
 dlg.grab().save(os.path.join(out_dir, "settings_zh_general.png"))
 
 # Switch back to English in dialog
@@ -353,22 +355,23 @@ root_all = ET.parse(p_svg_all).getroot()
 assert len(list(root_all)) == 6
 
 # 6d. PNG Composite
+_, exp_w, exp_h = exporters._raster_geometry(win.doc, (800, 600), crop)
 p_png = os.path.join(out_dir, "test_comp.png")
-sz_png = exporters.export_png(p_png, win.doc, (800, 600), visible_only=True)
-assert sz_png > 2000 and Image.open(p_png).size == (800, 600)
+sz_png = exporters.export_png(p_png, win.doc, (800, 600), visible_only=True, crop=crop)
+assert sz_png > 2000 and Image.open(p_png).size == (exp_w, exp_h)
 
 # 6e. Layered PSD (All 6 layers) + read-back verification with pytoshop
 p_psd_all = os.path.join(out_dir, "test_all.psd")
-sz_psd_all = exporters.export_psd(p_psd_all, win.doc, (800, 600), only_selected=False)
+sz_psd_all = exporters.export_psd(p_psd_all, win.doc, (800, 600), only_selected=False, crop=crop)
 with open(p_psd_all, "rb") as f_psd:
     psd_back = pytoshop.core.PsdFile.read(f_psd)
 nested_all = nl.psd_to_nested_layers(psd_back)
 assert len(nested_all) == 6, f"Expected 6 PSD layers, got {len(nested_all)}"
-assert psd_back.width == 800 and psd_back.height == 600
+assert psd_back.width == exp_w and psd_back.height == exp_h
 
 # 6f. Layered PSD (Checked Only -> 5 layers)
 p_psd_sel = os.path.join(out_dir, "test_sel.psd")
-sz_psd_sel = exporters.export_psd(p_psd_sel, win.doc, (800, 600), only_selected=True)
+sz_psd_sel = exporters.export_psd(p_psd_sel, win.doc, (800, 600), only_selected=True, crop=crop)
 with open(p_psd_sel, "rb") as f_psd:
     psd_sel_back = pytoshop.core.PsdFile.read(f_psd)
 nested_sel = nl.psd_to_nested_layers(psd_sel_back)
@@ -380,6 +383,16 @@ SETTINGS.clear()
 SETTINGS.update(orig_settings_copy)
 SETTINGS["language"] = "en"
 SETTINGS.save()
+
+from picture2svg.ui.download_bus import ENV_SCANNER  # noqa: E402
+if dlg.runtime_widget._probe_thread and dlg.runtime_widget._probe_thread.isRunning():
+    dlg.runtime_widget._probe_thread.wait(10000)
+if ENV_SCANNER._thread and ENV_SCANNER._thread.isRunning():
+    ENV_SCANNER._thread.wait(15000)
+dlg.close()
+wiz.close()
+win.close()
+app.processEvents()
 
 print("\n==========================================================")
 print("ALL 6 FUNCTIONAL SUITES PASSED 100% WITHOUT ERRORS!")

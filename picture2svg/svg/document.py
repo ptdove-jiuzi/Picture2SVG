@@ -11,6 +11,18 @@ import xml.etree.ElementTree as ET
 from typing import List, Optional, Tuple
 
 SVG_NS = "http://www.w3.org/2000/svg"
+XLINK_NS = "http://www.w3.org/1999/xlink"
+
+ET.register_namespace("", SVG_NS)
+ET.register_namespace("xlink", XLINK_NS)
+
+# Non-visual resource/metadata elements that define gradients, clipPaths,
+# masks, styles, etc. Always preserved when serializing single-layer subsets.
+RESOURCE_TAGS = {
+    "defs", "style", "linearGradient", "radialGradient", "pattern",
+    "clipPath", "mask", "filter", "symbol", "marker",
+    "metadata", "title", "desc", "script",
+}
 
 _amp = re.compile(r"&(?!#\d+;|#x[0-9a-fA-F]+;|\w+;)")
 _num = re.compile(r"-?\d+(?:\.\d+)?")
@@ -185,6 +197,10 @@ class Layer:
     def uid(self) -> int:
         return id(self.elem)
 
+    @property
+    def is_resource(self) -> bool:
+        return self.tag in RESOURCE_TAGS
+
 
 # ---------------------------------------------------------------------------
 class SVGDocument:
@@ -247,9 +263,18 @@ class SVGDocument:
     def serialize(self, subset: Optional[List[Layer]] = None,
                   visible_only: bool = False,
                   crop: Optional[Tuple[float, float, float, float]] = None,
-                  write_names_as_id: bool = False) -> bytes:
+                  write_names_as_id: bool = False,
+                  include_resources: bool = True) -> bytes:
         root = ET.Element(self.root.tag, dict(self.root.attrib))
+        emitted_ids = set()
+        if include_resources:
+            for layer in self.layers:
+                if layer.is_resource:
+                    root.append(copy.deepcopy(layer.elem))
+                    emitted_ids.add(id(layer.elem))
         for layer in (self.layers if subset is None else subset):
+            if id(layer.elem) in emitted_ids:
+                continue
             if visible_only and not layer.visible:
                 continue
             el = copy.deepcopy(layer.elem)

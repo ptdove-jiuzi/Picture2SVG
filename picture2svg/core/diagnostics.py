@@ -94,9 +94,12 @@ def generate_diagnostic_report(bridge=None, download_bus=None) -> str:
     rt_dir = SETTINGS.get("runtime_dir", "")
     norm_rt = env_manager.normalize_runtime_dir(rt_dir)
     py_exe = env_manager.resolve_python_exe(rt_dir)
+    ov_dir = env_manager.effective_overlay(SETTINGS)
     lines.append(f"Configured Dir  : {rt_dir}")
     lines.append(f"Normalized Dir  : {norm_rt} (exists={os.path.isdir(norm_rt)})")
     lines.append(f"Resolved Python : {py_exe}")
+    lines.append(f"Runtime Source  : {SETTINGS.get('runtime_source', '') or '(default)'}")
+    lines.append(f"Overlay Dir     : {ov_dir or '(none)'}")
 
     if os.path.isdir(norm_rt):
         for fn in os.listdir(norm_rt):
@@ -109,7 +112,9 @@ def generate_diagnostic_report(bridge=None, download_bus=None) -> str:
                     lines.append(f"Found {fn}    : error reading ({e})")
 
     if py_exe and os.path.isfile(py_exe):
+        ov_insert = f"import sys; sys.path.insert(0, {ov_dir!r})\n" if ov_dir else ""
         deep_code = (
+            ov_insert +
             "import sys, json, importlib\n"
             "out = {'python_version': sys.version, 'sys_path': sys.path[:8], 'packages': {}, 'cuda': {}}\n"
             "pkgs = ['torch','torchvision','transformers','tokenizers','safetensors','PIL','einops','addict','easydict','accelerate','huggingface_hub','requests']\n"

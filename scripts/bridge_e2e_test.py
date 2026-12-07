@@ -19,8 +19,16 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from picture2svg.settings import SETTINGS  # noqa: E402
 from picture2svg.core.env_manager import resolve_python_exe, validate_runtime_dir  # noqa: E402
 
-# Point at the developer venv as the "user-configured runtime environment"
-SETTINGS["runtime_dir"] = os.path.join(os.path.dirname(ROOT), ".venv")
+# Point at the test runtime (env var override or dev .venv)
+_rt_override = os.environ.get("P2SVG_TEST_RUNTIME", "").strip()
+_ov_override = os.environ.get("P2SVG_TEST_OVERLAY", "").strip()
+SETTINGS["runtime_dir"] = _rt_override or os.path.join(os.path.dirname(ROOT), ".venv")
+if _ov_override:
+    SETTINGS["runtime_overlay_dir"] = _ov_override
+    SETTINGS["runtime_overlay_for"] = _rt_override or SETTINGS["runtime_dir"]
+else:
+    SETTINGS["runtime_overlay_dir"] = ""
+    SETTINGS["runtime_overlay_for"] = ""
 SETTINGS["model_dir"] = os.path.join(
     os.path.expanduser("~"), "Picture2SVG", "Models", "Unlimited-SVG")
 SETTINGS["device"] = "cpu"
@@ -29,9 +37,11 @@ SETTINGS["idle_unload_min"] = 0
 
 py = resolve_python_exe(SETTINGS["runtime_dir"])
 print(f"[env] runtime_dir = {SETTINGS['runtime_dir']}")
+print(f"[env] overlay_dir = {SETTINGS['runtime_overlay_dir'] or '(none)'}")
 print(f"[env] python.exe  = {py}")
 assert py, "runtime python not found"
-info = validate_runtime_dir(SETTINGS["runtime_dir"])
+info = validate_runtime_dir(SETTINGS["runtime_dir"], use_cache=False,
+                            overlay_dir=SETTINGS["runtime_overlay_dir"])
 print(f"[env] status      = {info['summary']}")
 assert info["ok"], info["summary"]
 
@@ -92,17 +102,20 @@ def poll():
               f"deltas={state['deltas']} aborted={d.get('aborted')}")
         txt = (d.get("text") or "")
         print(f"[done] output head: {txt[:120]!r}")
-        ok = int(d.get("tokens") or 0) > 0 and state["deltas"] > 0
+        ok = int(d.get("tokens") or 0) > 0 and state["deltas"] > 0 and ("<svg" in txt.lower() or "svg" in txt.lower())
+        state["ok"] = ok
         print("[PASS] external-runtime worker chain works" if ok else "[FAIL] empty output")
         bridge.quit_worker()
         app.quit()
 
 
 QTimer.singleShot(300, begin)
-QTimer.singleShot(30 * 1000, watchdog)
+QTimer.singleShot(30 * 1000, lambda: state["load"] is None and watchdog())
+QTimer.singleShot(240 * 1000, watchdog)
 timer = QTimer()
 timer.timeout.connect(poll)
 timer.start(500)
 QTimer.singleShot(6 * 60 * 1000, app.quit)
 app.exec()
 print("[exit] finished")
+sys.exit(0 if state.get("ok") else 1)

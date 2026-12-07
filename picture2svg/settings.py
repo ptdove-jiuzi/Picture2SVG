@@ -30,13 +30,17 @@ def _default_runtime_dir() -> str:
 DEFAULTS = {
     # UI language: default English ("en"), switchable to Simplified Chinese ("zh")
     "language": "en",
-    # Python + PyTorch Runtime Environment (downloaded on demand from official links)
+    # Python + PyTorch Runtime Environment (downloaded on demand or reused from local AI apps)
     "runtime_dir": _default_runtime_dir(),
+    "runtime_overlay_dir": "",
+    "runtime_overlay_for": "",
+    "runtime_source": "",
     "runtime_profile": "auto",   # auto | cpu | cuda124
     "use_pypi_mirror": False,
     # model
     "model_dir": os.path.join(os.path.expanduser("~"), "Picture2SVG", "Models", "Unlimited-SVG"),
-    "download_source": "hf-mirror",  # hf | hf-mirror | modelscope
+    "download_source": "auto",  # auto | hf | hf-mirror | modelscope
+    "download_connections": 8,
     # inference
     "device": "auto",            # auto | cpu | cuda
     "precision": "auto",         # auto | mmap | bf16 | int8

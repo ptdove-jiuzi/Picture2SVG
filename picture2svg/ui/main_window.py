@@ -82,13 +82,15 @@ class ExportThread(QThread):
                                          visible_only=False, crop=self.crop,
                                          write_names_as_id=True)
             elif self.kind == "png":
-                n = exporters.export_png(self.path, self.doc, self.canvas)
+                n = exporters.export_png(self.path, self.doc, self.canvas,
+                                         crop=self.crop)
             elif self.kind == "psd":
                 def prog(name, i, total):
                     self.progress.emit(tr("exp_psd_layer", i=i, total=total, name=name))
                 n = exporters.export_psd(self.path, self.doc, self.canvas,
                                          only_selected=self.only_selected,
-                                         progress=prog)
+                                         progress=prog,
+                                         crop=self.crop)
             else:
                 raise ValueError(self.kind)
             self.done.emit(self.path, n)
@@ -170,8 +172,10 @@ class MainWindow(QMainWindow):
         self.doc: SVGDocument = None
         self.live_text = ""
         self.live_doc = None
-        self._last_live_render = 0.0
-        self._last_layer_refresh = 0.0
+        self._live_timer = QTimer(self)
+        self._live_timer.setSingleShot(True)
+        self._live_timer.setInterval(500)
+        self._live_timer.timeout.connect(self._render_live)
         self._pending_infer_after_load = False
         self._export_threads = []
         self._ai_thread = None
@@ -665,14 +669,27 @@ class MainWindow(QMainWindow):
         self.bridge.workerGone.connect(self._on_worker_gone)
 
     def _wire_panel(self):
-        self.panel.layerVisibility.connect(lambda l, v: self.refresh_composite())
-        self.panel.layerSolo.connect(lambda l: self.refresh_composite())
-        self.panel.layerReordered.connect(lambda order: self.refresh_composite())
-        self.panel.layerRename.connect(lambda l, n: self.refresh_composite())
+        self.panel.layerVisibility.connect(lambda _l, _v: self._on_panel_changed())
+        self.panel.layerSolo.connect(lambda _l: self._on_panel_changed())
+        self.panel.layerReordered.connect(lambda _order: self._on_panel_changed())
+        self.panel.layerRename.connect(lambda _l, _n: self._on_panel_changed())
         self.panel.layerExportSet.connect(lambda l, e: None)
         self.panel.layerContextMenu.connect(self._layer_ctx)
 
+    def _on_panel_changed(self):
+        if self.doc is not None:
+            self.refresh_composite()
+        elif self.live_doc is not None:
+            crop = self._content_crop(self.live_doc)
+            size = self.view.size()
+            pm = render_pixmap(self.live_doc.serialize(visible_only=True, crop=crop),
+                               max(size.width(), 64), max(size.height(), 64))
+            if pm is not None:
+                self.view.set_composite(pm)
+
     def _layer_ctx(self, layer, pos):
+        if self.doc is None:
+            return
         ret = QMessageBox.question(
             self, tr("msg_del_title"),
             tr("msg_del_confirm", name=layer.name),
@@ -704,6 +721,10 @@ class MainWindow(QMainWindow):
             if w.result_action:
                 act = w.result_action[0]
                 if act == "env":
+                    self.open_settings(initial_tab=1)
+                elif act == "reuse_env":
+                    DOWNLOAD_BUS.start_env_reuse(
+                        w.result_action[1], bool(SETTINGS.get("use_pypi_mirror", False)))
                     self.open_settings(initial_tab=1)
                 elif act == "download":
                     src = w.result_action[1] or SETTINGS.get("download_source", "hf-mirror")
@@ -793,7 +814,9 @@ class MainWindow(QMainWindow):
         self.status_dot.setStyleSheet("color:#FBBF24; font-size:11px; padding-left:10px;")
         self.view.set_processing(True)
         self.doc = None
+        self.live_doc = None
         self.live_text = ""
+        self.panel.begin_live()
         self.status_label.setText(tr("status_prep"))
 
         if self.bridge.is_running() and self.bridge.is_loaded():
@@ -842,6 +865,8 @@ class MainWindow(QMainWindow):
             self._update_start_state()
 
     def _on_load_error(self, err):
+        self._live_timer.stop()
+        self.panel.end_live(None)
         self.progress.setVisible(False)
         self.status_dot.setStyleSheet("color:#F87171; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
@@ -865,13 +890,8 @@ class MainWindow(QMainWindow):
                 tr("status_streaming",
                    tokens=tokens, rate=rate,
                    min=int(eta // 60), sec=int(eta % 60)))
-        now = time.time()
-        if now - self._last_live_render >= 0.8:
-            self._last_live_render = now
-            self._render_live()
-        if now - self._last_layer_refresh >= 2.5:
-            self._last_layer_refresh = now
-            self._refresh_live_layers()
+        if not self._live_timer.isActive():
+            self._live_timer.start()
 
     def _render_live(self):
         if not self.live_text:
@@ -883,6 +903,7 @@ class MainWindow(QMainWindow):
             doc = SVGDocument(svg, complete, self.live_text)
         except Exception:
             return
+        self.panel.update_live(doc)
         self.live_doc = doc
         crop = self._content_crop(doc)
         size = self.view.size()
@@ -901,12 +922,8 @@ class MainWindow(QMainWindow):
         except Exception:
             return None
 
-    def _refresh_live_layers(self):
-        if self.live_doc is not None:
-            self.panel.set_document(self.live_doc)
-            self.btn_export.setEnabled(True)
-
     def _on_infer_done(self, info):
+        self._live_timer.stop()
         self.progress.setVisible(False)
         self.status_dot.setStyleSheet("color:#34D399; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
@@ -927,6 +944,7 @@ class MainWindow(QMainWindow):
             self.status_label.setText(
                 tr(key, n=n, tokens=info.get("tokens", 0), elapsed=info.get("elapsed", 0)))
         else:
+            self.panel.end_live(None)
             if aborted:
                 self.status_label.setText(tr("status_aborted_empty"))
             else:
@@ -935,10 +953,11 @@ class MainWindow(QMainWindow):
         self._update_start_state()
 
     def _refresh_live_layers_done(self):
-        self.panel.set_document(self.doc)
-        QTimer.singleShot(30, self.panel.refresh_thumbnails)
+        self.panel.end_live(self.doc)
 
     def _on_infer_error(self, err):
+        self._live_timer.stop()
+        self.panel.end_live(None)
         self.progress.setVisible(False)
         self.status_dot.setStyleSheet("color:#F87171; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
@@ -946,6 +965,9 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, tr("msg_infer_err_title"), err)
 
     def _on_worker_gone(self, crashed):
+        self._live_timer.stop()
+        if self.panel._live:
+            self.panel.end_live(None)
         self.progress.setVisible(False)
         self._update_start_state()
         if crashed and self.bridge.is_busy():

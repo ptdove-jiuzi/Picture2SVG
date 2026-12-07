@@ -17,7 +17,7 @@ from typing import List
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from picture2svg.core.env_manager import resolve_python_exe
+from picture2svg.core.env_manager import effective_overlay, resolve_python_exe
 from picture2svg.settings import SETTINGS
 
 
@@ -79,11 +79,13 @@ class InferenceBridge(QObject):
     # -- process management -------------------------------------------------
     def _worker_cmd(self):
         root = _worker_pythonpath()
-        # Use `-c "import sys; sys.path.insert(0, ...)"` instead of `-m` so that
+        ov = effective_overlay(SETTINGS)
+        paths = [root] + ([ov] if ov else [])
+        # Use `-c "import sys; sys.path[0:0] = ..."` instead of `-m` so that
         # Windows Embeddable Python (which has python312._pth and ignores PYTHONPATH)
-        # always locates `picture2svg.core.worker` reliably.
+        # always locates `picture2svg.core.worker` and any compatibility overlay reliably.
         boot = (
-            f"import sys; sys.path.insert(0, {root!r}); "
+            f"import sys; sys.path[0:0] = {paths!r}; "
             "from picture2svg.core.worker import main; main()"
         )
         rt_dir = SETTINGS.get("runtime_dir", "")
@@ -107,7 +109,7 @@ class InferenceBridge(QObject):
     def ensure_started(self, idle_min: int = 15) -> bool:
         self._idle_min = idle_min
         self._restart_idle_timer()
-        cur_rt = SETTINGS.get("runtime_dir", "")
+        cur_rt = SETTINGS.get("runtime_dir", "") + "|" + effective_overlay(SETTINGS)
         if self.is_running() and self._active_runtime_dir == cur_rt:
             return True
         if self.is_running():

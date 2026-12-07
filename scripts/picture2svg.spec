@@ -18,6 +18,8 @@ hidden = [
     "picture2svg.ui.icons",
     "picture2svg.ui.download_bus",
     "picture2svg.core.env_manager",
+    "picture2svg.core.env_discovery",
+    "picture2svg.core.fast_download",
     "picture2svg.core.hw_probe",
     "picture2svg.core.diagnostics",
 ]
@@ -31,6 +33,7 @@ datas = [
     ("..\\picture2svg\\core\\worker.py", "worker_src\\picture2svg\\core"),
     ("..\\picture2svg\\core\\runner.py", "worker_src\\picture2svg\\core"),
     ("..\\picture2svg\\core\\model_manager.py", "worker_src\\picture2svg\\core"),
+    ("..\\picture2svg\\core\\fast_download.py", "worker_src\\picture2svg\\core"),
 ]
 
 excludes = [

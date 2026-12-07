@@ -74,12 +74,13 @@ def write_psd(path: str, width: int, height: int,
     Returns the file size in bytes.
     """
     import pytoshop
-    from pytoshop import enums
+    from pytoshop import enums, tagged_block
     from pytoshop.image_data import ImageData
 
     nl = _apply_pytoshop_patches()
 
     psd_layers = []
+    unicode_names_bottom_up: List[str] = []
     group_id = 1
 
     def make_image_layer(spec: dict) -> "nl.Image":
@@ -92,8 +93,8 @@ def write_psd(path: str, width: int, height: int,
             -1: np.ascontiguousarray(rgba[:, :, 3]),
         }
         name = spec.get("name") or "Layer"
-        # PSD legacy names must be ASCII-safe in the base record; pytoshop
-        # also writes a UnicodeLayerName block, so keep the full name there.
+        # PSD base LayerRecord name must be ASCII-safe; full Unicode is restored
+        # on the UnicodeLayerName (b'luni') tagged blocks after flattening.
         safe = re.sub(r"[^\x20-\x7e]", "_", name)[:255] or "Layer"
         return nl.Image(
             name=safe,
@@ -109,26 +110,49 @@ def write_psd(path: str, width: int, height: int,
 
     for spec in layers:
         if spec.get("group"):
-            grp_layers = [make_image_layer(s) for s in spec["members"]]
+            members = [m for m in spec["members"] if m["rgba"][:, :, 3].max() > 0]
+            if not members:
+                continue
+            grp_layers = [make_image_layer(s) for s in members]
+            for s in members:
+                unicode_names_bottom_up.append(s.get("name") or "Layer")
+            grp_name = spec.get("name") or "Group"
+            unicode_names_bottom_up.append(grp_name)
             grp = nl.Group(
-                name=re.sub(r"[^\x20-\x7e]", "_", spec.get("name", "Group"))[:255],
+                name=re.sub(r"[^\x20-\x7e]", "_", grp_name)[:255] or "Group",
                 visible=True,
                 group_id=group_id,
                 blend_mode=enums.BlendMode.pass_through,
-                layers=grp_layers[::-1],   # PSD stores bottom-up
+                layers=grp_layers[::-1],   # nested_layers_to_psd expects top-most first
             )
             group_id += 1
             psd_layers.append(grp)
         else:
+            if spec["rgba"][:, :, 3].max() == 0:
+                continue
+            unicode_names_bottom_up.append(spec.get("name") or "Layer")
             psd_layers.append(make_image_layer(spec))
 
+    # pytoshop's nested_layers_to_psd() expects layers ordered top-most first
+    # (it reverses flat_layers internally so the PSD file stores bottom-most first).
     psd = nl.nested_layers_to_psd(
-        psd_layers,
+        psd_layers[::-1],
         enums.ColorMode.rgb,
         depth=enums.ColorDepth.depth8,
         size=(int(width), int(height)),   # code unpacks size as (width, height)
     )
     psd.num_channels = 4
+
+    # Restore full Unicode layer names (e.g. Chinese) in the b'luni' tagged blocks
+    records = getattr(getattr(getattr(psd, "layer_and_mask_info", None),
+                              "layer_info", None), "layer_records", None) or []
+    luni_idx = 0
+    for rec in records:
+        for blk in getattr(rec, "blocks", []) or []:
+            if isinstance(blk, tagged_block.UnicodeLayerName):
+                if luni_idx < len(unicode_names_bottom_up):
+                    blk.name = unicode_names_bottom_up[luni_idx]
+                luni_idx += 1
 
     if composite_rgba is not None:
         comp = np.ascontiguousarray(composite_rgba.transpose(2, 0, 1))

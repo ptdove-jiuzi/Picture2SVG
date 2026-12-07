@@ -22,22 +22,27 @@ from PySide6.QtWidgets import (
 from picture2svg.core import env_manager, model_manager
 from picture2svg.core.hw_probe import gpu_info, memory_info, recommend_precision
 from picture2svg.i18n import current_lang, set_lang, tr
-from picture2svg.ui.download_bus import DOWNLOAD_BUS
+from picture2svg.ui.download_bus import DOWNLOAD_BUS, ENV_SCANNER
 from picture2svg.ui.icons import app_icon, app_logo_pixmap
 
 
 class _RuntimeProbeThread(QThread):
     resultReady = Signal(str, dict)
 
-    def __init__(self, runtime_dir: str, force_refresh: bool = False):
-        super().__init__()
+    def __init__(self, runtime_dir: str, force_refresh: bool = False, overlay_dir: str = "", parent=None):
+        super().__init__(parent)
         self.runtime_dir = runtime_dir
         self.force_refresh = force_refresh
+        self.overlay_dir = overlay_dir
 
     def run(self):
         if self.force_refresh:
             env_manager.invalidate_runtime_cache(self.runtime_dir)
-        info = env_manager.validate_runtime_dir(self.runtime_dir, use_cache=not self.force_refresh)
+        info = env_manager.validate_runtime_dir(
+            self.runtime_dir,
+            use_cache=not self.force_refresh,
+            overlay_dir=self.overlay_dir,
+        )
         self.resultReady.emit(self.runtime_dir, info)
 
 
@@ -68,6 +73,35 @@ class RuntimeWidget(QWidget):
         self.status_label = QLabel()
         self.status_label.setWordWrap(True)
         lay.addRow(self.lbl_status_title, self.status_label)
+
+        # Detected local AI environments row (ComfyUI / Conda / SD WebUI)
+        self.lbl_detected = QLabel()
+        det_row = QHBoxLayout()
+        self.found_combo = QComboBox()
+        self.found_combo.setMinimumWidth(260)
+        self.found_combo.currentIndexChanged.connect(self._on_found_changed)
+        self.scan_btn = QPushButton()
+        self.scan_btn.clicked.connect(lambda: ENV_SCANNER.scan(force=True))
+        self.use_btn = QPushButton()
+        self.use_btn.setStyleSheet(
+            "QPushButton { background:#059669; color:#FFFFFF; border:1px solid #34D399; "
+            "border-radius:6px; padding:4px 12px; font-weight:700; }"
+            "QPushButton:hover { background:#047857; }"
+            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
+        )
+        self.use_btn.setEnabled(False)
+        self.use_btn.clicked.connect(self._use_selected_env)
+        det_row.addWidget(self.found_combo, 1)
+        det_row.addWidget(self.scan_btn)
+        det_row.addWidget(self.use_btn)
+        det_wrap = QWidget()
+        det_wrap.setLayout(det_row)
+        lay.addRow(self.lbl_detected, det_wrap)
+
+        self.found_hint = QLabel("")
+        self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
+        self.found_hint.setWordWrap(True)
+        lay.addRow("", self.found_hint)
 
         self.lbl_prof = QLabel()
         self.prof_combo = QComboBox()
@@ -131,16 +165,20 @@ class RuntimeWidget(QWidget):
         self.note_label.setWordWrap(True)
         lay.addRow("", self.note_label)
 
-        # Attach to global DOWNLOAD_BUS so progress survives closing & re-opening Settings
+        # Attach to global DOWNLOAD_BUS & ENV_SCANNER so progress survives closing Settings
         DOWNLOAD_BUS.envLog.connect(self.log_box.appendPlainText)
         DOWNLOAD_BUS.envProgress.connect(self._on_prog)
         DOWNLOAD_BUS.envFinished.connect(self._on_done)
+        ENV_SCANNER.scanStarted.connect(self._on_scan_started)
+        ENV_SCANNER.scanProgress.connect(self._on_scan_progress)
+        ENV_SCANNER.scanFinished.connect(self._on_scan_finished)
 
         if DOWNLOAD_BUS.env_logs:
             self.log_box.setPlainText("\n".join(DOWNLOAD_BUS.env_logs))
         if DOWNLOAD_BUS.is_env_running():
             self.install_btn.setEnabled(False)
             self.check_btn.setEnabled(False)
+            self.use_btn.setEnabled(False)
             self.prog_bar.setValue(DOWNLOAD_BUS.env_pct)
             self.prog_label.setText(DOWNLOAD_BUS.env_text)
         elif DOWNLOAD_BUS.env_text:
@@ -148,11 +186,32 @@ class RuntimeWidget(QWidget):
             self.prog_label.setText(DOWNLOAD_BUS.env_text)
 
         self.retranslate()
+        if ENV_SCANNER.scanned:
+            self._populate_detected(ENV_SCANNER.results)
+        elif ENV_SCANNER.is_running():
+            self._on_scan_started()
+        else:
+            cur_dir = self.dir_edit.text().strip()
+            ov = self._overlay_for_dir(cur_dir)
+            cached = env_manager.get_cached_runtime_status(cur_dir, overlay_dir=ov)
+            if not env_manager.resolve_python_exe(cur_dir) or (cached is not None and not cached.get("ok")):
+                ENV_SCANNER.scan()
+
+    def _overlay_for_dir(self, d: str) -> str:
+        ov_dir = str(self.settings.get("runtime_overlay_dir", "") or "").strip()
+        ov_for = str(self.settings.get("runtime_overlay_for", "") or "").strip()
+        if ov_dir and ov_for and d and env_manager.normalize_runtime_dir(d) == env_manager.normalize_runtime_dir(ov_for):
+            import os
+            return ov_dir if os.path.isdir(ov_dir) else ""
+        return ""
 
     def retranslate(self):
         self.lbl_dir.setText(tr("lbl_runtime_dir"))
         self.browse_btn.setText(tr("btn_browse"))
         self.lbl_status_title.setText(tr("lbl_runtime_status"))
+        self.lbl_detected.setText(tr("lbl_detected_envs"))
+        self.scan_btn.setText(tr("btn_scan_envs"))
+        self.use_btn.setText(tr("btn_use_env"))
         self.lbl_prof.setText(tr("lbl_runtime_profile"))
         self.prof_combo.setItemText(0, tr("prof_cuda124"))
         self.prof_combo.setItemText(1, tr("prof_cpu"))
@@ -163,6 +222,7 @@ class RuntimeWidget(QWidget):
         self.check_btn.setText(tr("btn_recheck_env"))
         self.note_label.setText(tr("env_note"))
         self._refresh_status()
+        self._on_found_changed()
 
     def _browse(self):
         d = QFileDialog.getExistingDirectory(
@@ -185,8 +245,9 @@ class RuntimeWidget(QWidget):
 
     def _refresh_status(self, force: bool = False):
         d = self.dir_edit.text().strip()
+        ov = self._overlay_for_dir(d)
         if not force:
-            cached = env_manager.get_cached_runtime_status(d)
+            cached = env_manager.get_cached_runtime_status(d, overlay_dir=ov)
             if cached is not None:
                 self._apply_status_info(cached)
                 return
@@ -201,7 +262,7 @@ class RuntimeWidget(QWidget):
         self.status_label.setStyleSheet("color:#38BDF8; font-weight:600;")
         if self._probe_thread is not None and self._probe_thread.isRunning():
             return
-        t = _RuntimeProbeThread(d, force_refresh=force)
+        t = _RuntimeProbeThread(d, force_refresh=force, overlay_dir=ov, parent=DOWNLOAD_BUS)
         t.resultReady.connect(self._on_probe_finished)
         self._probe_thread = t
         t.start()
@@ -209,6 +270,81 @@ class RuntimeWidget(QWidget):
     def _on_probe_finished(self, probed_dir: str, info: dict):
         if env_manager.normalize_runtime_dir(self.dir_edit.text().strip()) == env_manager.normalize_runtime_dir(probed_dir):
             self._apply_status_info(info)
+
+    def _on_scan_started(self):
+        self.scan_btn.setEnabled(False)
+        self.use_btn.setEnabled(False)
+        self.found_hint.setText(tr("env_scan_running"))
+        self.found_hint.setStyleSheet("color:#38BDF8; font-size:11px;")
+
+    def _on_scan_progress(self, msg: str):
+        if ENV_SCANNER.is_running():
+            self.found_hint.setText(msg)
+
+    def _on_scan_finished(self, envs: list, _models: list):
+        self.scan_btn.setEnabled(True)
+        self._populate_detected(envs)
+
+    def _populate_detected(self, envs: list):
+        self.found_combo.blockSignals(True)
+        self.found_combo.clear()
+        usable = 0
+        for e in (envs or []):
+            st = e.get("status", "unusable")
+            if st in ("ready", "overlay"):
+                usable += 1
+                short = "Ready" if st == "ready" else f"+{e.get('overlay_mb', 0)} MB"
+            else:
+                short = "N/A"
+            dev = f"CUDA {e['gpu_name']}" if e.get("cuda_available") and e.get("gpu_name") else (
+                "CUDA" if e.get("cuda_available") else "CPU"
+            )
+            tv = e.get("torch") or "no torch"
+            pv_parts = str(e.get("python") or "?").split(".")
+            pv = ".".join(pv_parts[:2]) if len(pv_parts) >= 2 else str(e.get("python") or "?")
+            txt = f"{e.get('label', 'Python')} · Py{pv} · Torch {tv} · {dev} ({short})"
+            self.found_combo.addItem(txt, e)
+        self.found_combo.blockSignals(False)
+        if not envs:
+            self.found_hint.setText(tr("env_scan_none"))
+            self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
+            self.use_btn.setEnabled(False)
+        else:
+            self._on_found_changed()
+
+    def _on_found_changed(self):
+        cand = self.found_combo.currentData()
+        if not isinstance(cand, dict):
+            self.use_btn.setEnabled(False)
+            if not ENV_SCANNER.is_running() and ENV_SCANNER.scanned and not ENV_SCANNER.results:
+                self.found_hint.setText(tr("env_scan_none"))
+            return
+        st = cand.get("status", "unusable")
+        running = DOWNLOAD_BUS.is_env_running() or ENV_SCANNER.is_running()
+        self.use_btn.setEnabled((st in ("ready", "overlay")) and not running)
+        if st == "ready":
+            self.found_hint.setText(tr("env_status_ready"))
+            self.found_hint.setStyleSheet("color:#34D399; font-size:11px;")
+        elif st == "overlay":
+            self.found_hint.setText(tr("env_status_overlay", mb=cand.get("overlay_mb", 15)))
+            self.found_hint.setStyleSheet("color:#38BDF8; font-size:11px;")
+        else:
+            self.found_hint.setText(tr("env_status_unusable", reason=cand.get("reason", "")))
+            self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
+
+    def _use_selected_env(self):
+        cand = self.found_combo.currentData()
+        if not isinstance(cand, dict) or cand.get("status") not in ("ready", "overlay"):
+            return
+        mirror = bool(self.pypi_combo.currentData())
+        self.settings["use_pypi_mirror"] = mirror
+        self.settings.save()
+        self.log_box.clear()
+        self.prog_bar.setValue(0)
+        self.install_btn.setEnabled(False)
+        self.check_btn.setEnabled(False)
+        self.use_btn.setEnabled(False)
+        DOWNLOAD_BUS.start_env_reuse(cand, mirror)
 
     def _install(self):
         raw_d = self.dir_edit.text().strip()
@@ -227,6 +363,7 @@ class RuntimeWidget(QWidget):
         self.prog_bar.setValue(0)
         self.install_btn.setEnabled(False)
         self.check_btn.setEnabled(False)
+        self.use_btn.setEnabled(False)
         DOWNLOAD_BUS.start_env_download(d, prof, mirror)
 
     def _on_prog(self, pct: int, msg: str):
@@ -236,9 +373,12 @@ class RuntimeWidget(QWidget):
     def _on_done(self, ok: bool, summary: str):
         self.install_btn.setEnabled(True)
         self.check_btn.setEnabled(True)
+        if ok:
+            self.dir_edit.setText(self.settings.get("runtime_dir", self.dir_edit.text()))
         self.prog_bar.setValue(100 if ok else self.prog_bar.value())
         self.prog_label.setText(("● " if not summary.startswith("●") else "") + summary)
-        self._refresh_status()
+        self._refresh_status(force=ok)
+        self._on_found_changed()
         self.changed.emit()
 
 
@@ -270,10 +410,11 @@ class ModelWidget(QWidget):
 
         src_row = QHBoxLayout()
         self.source_combo = QComboBox()
+        self.source_combo.addItem("", "auto")
         self.source_combo.addItem("", "hf-mirror")
         self.source_combo.addItem("", "hf")
         self.source_combo.addItem("", "modelscope")
-        idx = self.source_combo.findData(settings.get("download_source"))
+        idx = self.source_combo.findData(settings.get("download_source", "auto"))
         if idx >= 0:
             self.source_combo.setCurrentIndex(idx)
         self.dl_btn = QPushButton()
@@ -329,9 +470,10 @@ class ModelWidget(QWidget):
         self.lbl_dir.setText(tr("lbl_model_dir"))
         self.browse_btn.setText(tr("btn_browse"))
         self.lbl_status_title.setText(tr("lbl_model_status"))
-        self.source_combo.setItemText(0, tr("src_mirror"))
-        self.source_combo.setItemText(1, tr("src_hf"))
-        self.source_combo.setItemText(2, tr("src_ms"))
+        self.source_combo.setItemText(0, tr("src_auto"))
+        self.source_combo.setItemText(1, tr("src_mirror"))
+        self.source_combo.setItemText(2, tr("src_hf"))
+        self.source_combo.setItemText(3, tr("src_ms"))
         self.dl_btn.setText(tr("btn_download"))
         self.open_repo_btn.setText(tr("btn_open_repo"))
         self.note_label.setText(tr("model_note"))
@@ -502,7 +644,7 @@ class SettingsDialog(QDialog):
         self.settings = settings
         self.bridge = bridge if bridge is not None else getattr(parent, "bridge", None)
         self.setWindowIcon(app_icon())
-        self.resize(740, 580)
+        self.resize(820, 620)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._inference_tab(), "")
