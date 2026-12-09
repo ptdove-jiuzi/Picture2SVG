@@ -98,7 +98,7 @@ dlg.idle_spin.setValue(20)
 dlg.base_edit.setText("https://api.deepseek.com")
 dlg.key_edit.setText("sk-test-dummy-key-12345")
 dlg.model_combo.setCurrentText("DeepSeek-V4.1-flash")
-dlg.runtime_widget.prof_combo.setCurrentIndex(1)   # CPU profile
+dlg.runtime_widget.prof_combo.setCurrentIndex(dlg.runtime_widget.prof_combo.findData("cpu"))   # CPU profile
 dlg.runtime_widget.pypi_combo.setCurrentIndex(0)   # official PyPI
 dlg.accept()
 

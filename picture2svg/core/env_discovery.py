@@ -22,6 +22,7 @@ _SKIP_DIRS = {
     "site-packages", "lib", "library", "scripts", "include", "__pycache__",
     "models", "output", "input", "custom_nodes", "venv", ".venv", "env",
     "python", "python_embeded", "python_embedded",
+    "standalone-env", "standalone_env", "python_standalone",
 }
 
 _KNOWN_APP_KEYWORDS = (
@@ -169,7 +170,14 @@ def discover_candidates(
                 cfg = json.load(open(comfy_cfg, "r", encoding="utf-8"))
                 bp = cfg.get("basePath")
                 if bp:
-                    add_candidate(os.path.join(bp, ".venv", "Scripts", "python.exe"), bp, "ComfyUI")
+                    for rel in (
+                        (".venv", "Scripts", "python.exe"),
+                        ("standalone-env", "python.exe"),
+                        ("standalone-env", "Scripts", "python.exe"),
+                        ("python_embeded", "python.exe"),
+                        ("venv", "Scripts", "python.exe"),
+                    ):
+                        add_candidate(os.path.join(bp, *rel), bp, "ComfyUI")
             except Exception:
                 pass
         for p in glob.glob(os.path.join(appdata, "StabilityMatrix", "Packages", "*", "venv", "Scripts", "python.exe")):
@@ -221,6 +229,20 @@ def discover_candidates(
         if p_dir:
             add_candidate(os.path.join(p_dir.strip(), "python.exe"))
 
+    # Running NVIDIA compute processes (catches nested standalone ComfyUI instances)
+    try:
+        r_gpu = subprocess.run(
+            ["nvidia-smi", "--query-compute-apps=process_name", "--format=csv,noheader"],
+            capture_output=True, text=True, timeout=2, creationflags=_creation_flags(),
+        )
+        if r_gpu.returncode == 0 and r_gpu.stdout:
+            for ln in r_gpu.stdout.splitlines():
+                proc_p = ln.strip()
+                if proc_p and proc_p.lower().endswith("python.exe") and os.path.isfile(proc_p):
+                    add_candidate(proc_p)
+    except Exception:
+        pass
+
     # 2. Bounded depth-3 BFS across fixed drives + user folders (+ extra_roots)
     seeds: List[str] = []
     for r in (extra_roots or []):
@@ -235,10 +257,19 @@ def discover_candidates(
     marker_rels = (
         ("python_embeded", "python.exe"),
         ("python_embedded", "python.exe"),
+        ("standalone-env", "python.exe"),
+        ("standalone_env", "python.exe"),
+        ("standalone-env", "Scripts", "python.exe"),
+        ("python_standalone", "python.exe"),
+        ("python_standalone", "Scripts", "python.exe"),
+        ("runtime", "python.exe"),
         ("python", "python.exe"),
         ("venv", "Scripts", "python.exe"),
         (".venv", "Scripts", "python.exe"),
         ("env", "Scripts", "python.exe"),
+        ("venv", "python.exe"),
+        (".venv", "python.exe"),
+        ("env", "python.exe"),
         ("system", "python", "python.exe"),
         ("installer_files", "env", "python.exe"),
     )
@@ -326,7 +357,7 @@ def plan_overlay(probe: Dict[str, object]) -> Tuple[str, List[str], str]:
 
     py_ver = str(probe.get("python_version", "") or "")
     pv = _ver_tuple(py_ver)
-    if len(pv) < 2 or not ((3, 9) <= pv[:2] <= (3, 13)):
+    if len(pv) < 2 or pv[:2] < (3, 9):
         return "unusable", [], f"Unsupported Python {py_ver} (need 3.9–3.13)"
 
     versions: Dict[str, str] = dict(probe.get("versions") or {})
@@ -334,18 +365,33 @@ def plan_overlay(probe: Dict[str, object]) -> Tuple[str, List[str], str]:
 
     if "torch" in failures or not probe.get("torch"):
         return "unusable", [], "PyTorch not installed"
-    tv = _ver_tuple(str(probe.get("torch", "")))
+    torch_ver = str(probe.get("torch", "") or "")
+    tv = _ver_tuple(torch_ver)
     if tv[:2] < (2, 1):
-        return "unusable", [], f"PyTorch {probe.get('torch')} < 2.1"
+        return "unusable", [], f"PyTorch {torch_ver} < 2.1"
 
     if "torchvision" in failures or "torchvision" not in versions:
         return "unusable", [], "torchvision not installed"
+
+    # Real CUDA kernel execution check: catches GPU/PyTorch mismatches (e.g. RTX 5060 sm_120 on old CUDA)
+    cuda_avail = bool(probe.get("cuda_avail", False))
+    if cuda_avail and probe.get("cuda_kernel_ok") is False:
+        gn = str(probe.get("gpu_name", "") or "NVIDIA GPU")
+        sm = str(probe.get("cuda_sm", "") or "")
+        cb = str(probe.get("cuda_built", "") or "")
+        sm_txt = f" ({sm})" if sm else ""
+        return (
+            "unusable",
+            [],
+            f"CUDA incompatible: {gn}{sm_txt} cannot execute kernels on PyTorch {torch_ver} (CUDA {cb}). "
+            "Switch to Picture2SVG's managed CUDA runtime.",
+        )
 
     pkgs: List[str] = []
 
     tf_ver = versions.get("transformers", "")
     tf_t = _ver_tuple(tf_ver)
-    if tf_t[:2] != (4, 46):
+    if tf_t[:2] != (4, 46) or any(k.startswith("transformers_") for k in failures):
         pkgs.append("transformers==4.46.3")
 
     tok_ver = versions.get("tokenizers", "")
@@ -371,9 +417,16 @@ def plan_overlay(probe: Dict[str, object]) -> Tuple[str, List[str], str]:
         if pkg not in versions:
             pkgs.append(pkg)
 
+    if pv[:2] > (3, 13):
+        if not pkgs and not failures:
+            return "ready", [], ""
+        return (
+            "unusable",
+            [],
+            f"Python {py_ver} lacks prebuilt tokenizers==0.20.3 wheel; switch to Picture2SVG's managed CUDA runtime",
+        )
+
     if pkgs:
-        if not probe.get("pip_ok", False):
-            return "unusable", [], "pip missing (cannot install compatibility overlay)"
         return "overlay", pkgs, f"Needs {len(pkgs)} lightweight compatibility packages"
 
     if failures:
@@ -430,13 +483,14 @@ def discover_envs(
             status, pkgs, reason = plan_overlay(probe)
             torch_ver = str(probe.get("torch", "") or "")
             cuda_avail = bool(probe.get("cuda_avail", False))
+            cuda_kernel_ok = bool(probe.get("cuda_kernel_ok", False))
             score = 0
             if status == "ready":
                 score += 100
             elif status == "overlay":
                 score += 50
-            if cuda_avail:
-                score += 30
+            if cuda_avail and cuda_kernel_ok:
+                score += 40
             if _is_known(c):
                 score += 5
             tv = _ver_tuple(torch_ver)
@@ -452,6 +506,10 @@ def discover_envs(
                 "torch": torch_ver,
                 "cuda_built": str(probe.get("cuda_built", "") or ""),
                 "cuda_available": cuda_avail,
+                "cuda_kernel_ok": cuda_kernel_ok,
+                "cuda_sm": str(probe.get("cuda_sm", "") or ""),
+                "cuda_error": str(probe.get("cuda_error", "") or ""),
+                "bf16_ok": bool(probe.get("bf16_ok", False)),
                 "gpu_name": str(probe.get("gpu_name", "") or ""),
                 "status": status,
                 "overlay_pkgs": pkgs,

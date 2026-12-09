@@ -144,10 +144,12 @@ def main():
         print("3. TESTING GITHUB UPDATER LOGIC & LIVE RELEASE CHECK")
         print("==========================================================")
         import picture2svg
-        assert picture2svg.__version__ == "0.9.2.1", picture2svg.__version__
+        assert picture2svg.__version__ == "0.9.2.2", picture2svg.__version__
         assert updater.parse_version("v0.9.2") == (0, 9, 2)
         assert updater.parse_version("v0.9.2.1") == (0, 9, 2, 1)
+        assert updater.parse_version("v0.9.2.2") == (0, 9, 2, 2)
         assert updater.is_newer("0.9.2.1", "0.9.2") is True
+        assert updater.is_newer("0.9.2.2", "0.9.2.1") is True
         assert updater.is_newer("0.9.2", "0.9.2.1") is False
         assert updater.is_newer("0.9.3", "0.9.2.1") is True
         assert updater.is_newer("0.9.3", "0.9.2") is True
@@ -182,13 +184,13 @@ def main():
         assert live_older["has_update"] is True, live_older
         assert len(live_older["assets"]) >= 1, live_older
 
-        live_same = updater.check_latest_release(current_version="0.9.2")
+        live_same = updater.check_latest_release(current_version=str(live_older["latest_version"]))
         assert live_same["ok"] is True, live_same
         assert live_same["has_update"] is False, live_same
 
-        live_cur = updater.check_latest_release(current_version="0.9.2.1")
+        live_cur = updater.check_latest_release(current_version="0.9.2.2")
         assert live_cur["ok"] is True, live_cur
-        assert live_cur["has_update"] is False, live_cur
+        assert live_cur["has_update"] is updater.is_newer(str(live_cur["latest_version"]), "0.9.2.2"), live_cur
         print(
             f"  [PASS] Live GitHub check ok (source={live_older['source']}, "
             f"latest={live_older['latest_version']}, assets={list(live_older['assets'].keys())})."

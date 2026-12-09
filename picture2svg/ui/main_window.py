@@ -846,11 +846,15 @@ class MainWindow(QMainWindow):
         r = str(SETTINGS.get("resolution", "auto"))
         if r == "auto":
             from picture2svg.core.hw_probe import gpu_info
+            gi = gpu_info()
             use_cuda = (
                 self.bridge.device_info().startswith("cuda")
-                or (SETTINGS.get("device", "auto") != "cpu" and gpu_info()["cuda_available"])
+                or (SETTINGS.get("device", "auto") != "cpu" and gi["cuda_available"])
             )
-            return 2048 if use_cuda else 1024
+            if use_cuda:
+                vram = float(gi.get("vram_gb", 0.0) or 0.0)
+                return 1280 if (0.0 < vram <= 9.0) else 2048
+            return 1024
         try:
             return int(r)
         except ValueError:
@@ -927,6 +931,16 @@ class MainWindow(QMainWindow):
         else:
             self._update_start_state()
 
+    def _format_cuda_err(self, err: str) -> str:
+        msg = str(err or "")
+        low = msg.lower()
+        if any(k in low for k in (
+            "no kernel image", "sm_", "not compatible with the current pytorch",
+            "cuda error", "cuda incompatible", "cuda kernel",
+        )):
+            return msg + "\n\n" + tr("cuda_err_switch_hint")
+        return msg
+
     def _on_load_error(self, err):
         self._live_timer.stop()
         self.panel.end_live(None)
@@ -935,7 +949,7 @@ class MainWindow(QMainWindow):
         self.view.set_processing(False)
         self._pending_infer_after_load = False
         self._update_start_state()
-        QMessageBox.critical(self, tr("msg_load_err_title"), err)
+        QMessageBox.critical(self, tr("msg_load_err_title"), self._format_cuda_err(err))
 
     def _on_infer_stage(self, stage):
         if stage == "vision_prefill":
@@ -1025,7 +1039,7 @@ class MainWindow(QMainWindow):
         self.status_dot.setStyleSheet("color:#F87171; font-size:11px; padding-left:10px;")
         self.view.set_processing(False)
         self._update_start_state()
-        QMessageBox.critical(self, tr("msg_infer_err_title"), err)
+        QMessageBox.critical(self, tr("msg_infer_err_title"), self._format_cuda_err(err))
 
     def _on_worker_gone(self, crashed):
         self._live_timer.stop()

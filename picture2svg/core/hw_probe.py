@@ -42,6 +42,8 @@ def gpu_info() -> dict:
             "name": str(d.get("gpu_name", "")),
             "vram_gb": float(d.get("vram_gb", 0.0)),
             "driver": str(d.get("driver", "")),
+            "compute_cap": str(d.get("compute_cap", "")),
+            "driver_cuda": str(d.get("driver_cuda", "")),
             "recommended_profile": str(d.get("recommended_profile", "cpu")),
         }
     return _GPU_CACHE

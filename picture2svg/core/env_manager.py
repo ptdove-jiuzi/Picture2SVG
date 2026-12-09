@@ -36,6 +36,55 @@ PYTORCH_CUDA124_INDEX = "https://download.pytorch.org/whl/cu124"
 PYPI_OFFICIAL_INDEX = "https://pypi.org/simple"
 PYPI_MIRROR_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
 
+CUDA_PROFILES: Dict[str, Dict[str, str]] = {
+    "cuda130": {
+        "index": "https://download.pytorch.org/whl/cu130",
+        "torch": "2.9.1+cu130",
+        "torchvision": "0.24.1+cu130",
+        "cuda_label": "13.0",
+        "title": "Official PyTorch 2.9.1 (NVIDIA CUDA 13.0)",
+    },
+    "cuda128": {
+        "index": "https://download.pytorch.org/whl/cu128",
+        "torch": "2.7.1+cu128",
+        "torchvision": "0.22.1+cu128",
+        "cuda_label": "12.8",
+        "title": "Official PyTorch 2.7.1 (NVIDIA CUDA 12.8)",
+    },
+    "cuda126": {
+        "index": "https://download.pytorch.org/whl/cu126",
+        "torch": "2.7.1+cu126",
+        "torchvision": "0.22.1+cu126",
+        "cuda_label": "12.6",
+        "title": "Official PyTorch 2.7.1 (NVIDIA CUDA 12.6)",
+    },
+    "cuda124": {
+        "index": "https://download.pytorch.org/whl/cu124",
+        "torch": "2.6.0+cu124",
+        "torchvision": "0.21.0+cu124",
+        "cuda_label": "12.4",
+        "title": "Official PyTorch 2.6.0 (NVIDIA CUDA 12.4)",
+    },
+    "cuda118": {
+        "index": "https://download.pytorch.org/whl/cu118",
+        "torch": "2.7.1+cu118",
+        "torchvision": "0.22.1+cu118",
+        "cuda_label": "11.8",
+        "title": "Official PyTorch 2.7.1 (NVIDIA CUDA 11.8)",
+    },
+    "cpu": {
+        "index": PYTORCH_CPU_INDEX,
+        "torch": "2.7.1+cpu",
+        "torchvision": "0.22.1+cpu",
+        "cuda_label": "CPU",
+        "title": "Official PyTorch 2.7.1 (CPU)",
+    },
+}
+
+
+def default_runtime_dir() -> str:
+    return os.path.join(os.path.expanduser("~"), "Picture2SVG", "Runtime")
+
 CORE_PACKAGES = [
     "transformers==4.46.3",
     "tokenizers==0.20.3",
@@ -82,28 +131,167 @@ def normalize_runtime_dir(path: str) -> str:
     return p
 
 
+def _parse_ver_pair(s: str) -> Tuple[int, int]:
+    m = re.search(r"(\d+)\.(\d+)", str(s or ""))
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    m1 = re.search(r"(\d+)", str(s or ""))
+    return (int(m1.group(1)), 0) if m1 else (0, 0)
+
+
+def infer_compute_cap(gpu_name: str) -> Tuple[int, int]:
+    """Infer NVIDIA compute capability from GPU model name when nvidia-smi lacks compute_cap."""
+    u = str(gpu_name or "").upper()
+    if any(k in u for k in ("RTX 50", "RTX50", "B100", "B200", "GB200", "BLACKWELL", "RTX PRO 6000", "RTX PRO 5000", "RTX PRO 4000 BLACKWELL")):
+        return (12, 0)
+    if any(k in u for k in ("H100", "H200", "GH200", "HOPPER")):
+        return (9, 0)
+    if any(k in u for k in ("RTX 40", "RTX40", "L40", "L4 ", "L4,", "ADA")):
+        return (8, 9)
+    if any(k in u for k in ("RTX 30", "RTX30", "A100", "A40", "A10", "A30", "A2000", "A4000", "A4500", "A5000", "A5500", "A6000")):
+        return (8, 6)
+    if any(k in u for k in ("RTX 20", "RTX20", "GTX 16", "GTX16", "T4", "QUADRO RTX", "TITAN RTX")):
+        return (7, 5)
+    if any(k in u for k in ("V100", "TITAN V")):
+        return (7, 0)
+    if any(k in u for k in ("GTX 10", "GTX10", "P100", "P40", "P4", "TITAN X (PASCAL)", "TITAN XP", "MX1", "MX2", "MX3", "MX4")):
+        return (6, 1)
+    if any(k in u for k in ("GTX 9", "GTX9", "GTX 750", "M40", "M60", "QUADRO M")):
+        return (5, 2)
+    return (0, 0)
+
+
+def parse_driver_cuda(driver: str = "", smi_text: str = "") -> Tuple[int, int]:
+    """Extract driver-supported CUDA version from nvidia-smi header or driver major version."""
+    if smi_text:
+        m = re.search(r"CUDA(?:\s+UMD)?\s+Version\s*:\s*(\d+)\.(\d+)", smi_text, re.I)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    drv_maj = _parse_ver_pair(driver)[0]
+    if drv_maj >= 580:
+        return (13, 0)
+    if drv_maj >= 570:
+        return (12, 8)
+    if drv_maj >= 560:
+        return (12, 6)
+    if drv_maj >= 550:
+        return (12, 4)
+    if drv_maj >= 525:
+        return (12, 1)
+    if drv_maj >= 452:
+        return (11, 8)
+    return (0, 0)
+
+
+def recommend_cuda_profile(
+    gpu_name: str = "",
+    driver: str = "",
+    compute_cap: str = "",
+    driver_cuda: str = "",
+    has_nvidia: bool = True,
+) -> str:
+    """Choose the best PyTorch profile across GTX 9xx/10xx through RTX 50xx & CUDA 11.8–13.x."""
+    if not has_nvidia:
+        return "cpu"
+    cap = _parse_ver_pair(compute_cap) if compute_cap else (0, 0)
+    if cap == (0, 0):
+        cap = infer_compute_cap(gpu_name)
+    dc = _parse_ver_pair(driver_cuda) if driver_cuda else (0, 0)
+    if dc == (0, 0):
+        dc = parse_driver_cuda(driver=driver)
+
+    # Blackwell (sm_100 / sm_120, e.g. RTX 5060/5070/5080/5090):
+    # Requires >= CUDA 12.8 kernels; cuda128 uses PyTorch 2.7.1+cu128 (proven compatible with transformers 4.46.3)
+    if cap >= (10, 0):
+        return "cuda128"
+
+    # Maxwell / Pascal (sm_50–sm_62, e.g. GTX 1080): dropped in cu128/cu130!
+    if (5, 0) <= cap < (7, 0):
+        return "cuda124" if dc >= (12, 4) else "cuda118"
+
+    # Volta / Turing / Ampere / Ada / Hopper (sm_70–sm_90):
+    if (7, 0) <= cap < (10, 0):
+        if dc >= (12, 8):
+            return "cuda128"
+        if dc >= (12, 6):
+            return "cuda126"
+        if dc >= (12, 4):
+            return "cuda124"
+        return "cuda118"
+
+    # Unknown NVIDIA compute cap — pick by driver CUDA
+    if dc >= (12, 8):
+        return "cuda128"
+    if dc >= (12, 4):
+        return "cuda124"
+    if dc >= (11, 8):
+        return "cuda118"
+    return "cuda124"
+
+
+def resolve_profile(profile: str, host_gpu: Optional[dict] = None) -> str:
+    """Resolve 'auto' or validate an explicit CUDA/CPU profile key."""
+    if profile in CUDA_PROFILES:
+        return profile
+    hg = host_gpu if host_gpu is not None else detect_host_gpu()
+    rec = str(hg.get("recommended_profile", "") or "")
+    if rec in CUDA_PROFILES:
+        return rec
+    return "cuda128" if hg.get("has_nvidia") else "cpu"
+
+
 def detect_host_gpu() -> Dict[str, object]:
-    """Detect NVIDIA / AMD / Intel GPU on the host PC without importing torch."""
+    """Detect NVIDIA / AMD / Intel GPU, driver CUDA support, and compute capability without importing torch."""
+    smi_text = ""
+    driver_cuda_str = ""
     try:
-        r = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=4, creationflags=_creation_flags()
+        r_hdr = subprocess.run(
+            ["nvidia-smi"],
+            capture_output=True, text=True, timeout=3, creationflags=_creation_flags()
         )
-        if r.returncode == 0 and r.stdout.strip():
-            line = r.stdout.strip().splitlines()[0]
-            parts = [p.strip() for p in line.split(",")]
-            name = parts[0]
-            vram_mb = float(parts[1]) if len(parts) > 1 and parts[1].replace(".", "").isdigit() else 0.0
-            driver = parts[2] if len(parts) > 2 else ""
-            return {
-                "has_nvidia": True,
-                "gpu_name": name,
-                "vram_gb": round(vram_mb / 1024.0, 1),
-                "driver": driver,
-                "recommended_profile": "cuda124",
-            }
+        if r_hdr.returncode == 0 and r_hdr.stdout:
+            smi_text = r_hdr.stdout
+            dc_t = parse_driver_cuda(smi_text=smi_text)
+            if dc_t != (0, 0):
+                driver_cuda_str = f"{dc_t[0]}.{dc_t[1]}"
     except Exception:
         pass
+
+    for qfields in ("name,memory.total,driver_version,compute_cap", "name,memory.total,driver_version"):
+        try:
+            r = subprocess.run(
+                ["nvidia-smi", f"--query-gpu={qfields}", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=4, creationflags=_creation_flags()
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                line = r.stdout.strip().splitlines()[0]
+                parts = [p.strip() for p in line.split(",")]
+                name = parts[0]
+                vram_mb = float(parts[1]) if len(parts) > 1 and parts[1].replace(".", "").isdigit() else 0.0
+                driver = parts[2] if len(parts) > 2 else ""
+                comp_cap = parts[3] if len(parts) > 3 and re.match(r"^\d+\.\d+$", parts[3]) else ""
+                if not comp_cap:
+                    c_t = infer_compute_cap(name)
+                    if c_t != (0, 0):
+                        comp_cap = f"{c_t[0]}.{c_t[1]}"
+                if not driver_cuda_str:
+                    dc_t = parse_driver_cuda(driver=driver, smi_text=smi_text)
+                    if dc_t != (0, 0):
+                        driver_cuda_str = f"{dc_t[0]}.{dc_t[1]}"
+                rec = recommend_cuda_profile(
+                    gpu_name=name, driver=driver, compute_cap=comp_cap, driver_cuda=driver_cuda_str, has_nvidia=True
+                )
+                return {
+                    "has_nvidia": True,
+                    "gpu_name": name,
+                    "vram_gb": round(vram_mb / 1024.0, 1),
+                    "driver": driver,
+                    "compute_cap": comp_cap,
+                    "driver_cuda": driver_cuda_str,
+                    "recommended_profile": rec,
+                }
+        except Exception:
+            pass
 
     gpu_names: List[str] = []
     if os.name == "nt":
@@ -127,12 +315,17 @@ def detect_host_gpu() -> Dict[str, object]:
 
     for g in gpu_names:
         if any(k in g.upper() for k in ("NVIDIA", "GEFORCE", "RTX", "GTX", "QUADRO", "TESLA")):
+            c_t = infer_compute_cap(g)
+            comp_cap = f"{c_t[0]}.{c_t[1]}" if c_t != (0, 0) else ""
+            rec = recommend_cuda_profile(gpu_name=g, compute_cap=comp_cap, driver_cuda=driver_cuda_str, has_nvidia=True)
             return {
                 "has_nvidia": True,
                 "gpu_name": g,
                 "vram_gb": 0.0,
                 "driver": "",
-                "recommended_profile": "cuda124",
+                "compute_cap": comp_cap,
+                "driver_cuda": driver_cuda_str,
+                "recommended_profile": rec,
             }
 
     return {
@@ -140,6 +333,8 @@ def detect_host_gpu() -> Dict[str, object]:
         "gpu_name": gpu_names[0] if gpu_names else "CPU",
         "vram_gb": 0.0,
         "driver": "",
+        "compute_cap": "",
+        "driver_cuda": "",
         "recommended_profile": "cpu",
     }
 
@@ -223,7 +418,9 @@ def build_probe_code(overlay_dir: str = "") -> str:
         "  'pip_ok': importlib.util.find_spec('pip') is not None,\n"
         "  'versions': {},\n"
         "  'failures': {},\n"
-        "  'torch': '', 'cuda_built': '', 'cuda_avail': False, 'gpu_name': ''\n"
+        "  'torch': '', 'cuda_built': '', 'cuda_avail': False, 'gpu_name': '',\n"
+        "  'compute_cap': '', 'cuda_sm': '', 'vram_gb': 0.0, 'arch_list': [],\n"
+        "  'cuda_kernel_ok': False, 'cuda_error': '', 'bf16_ok': False\n"
         "}\n"
         f"for pkg in {dist_pkgs!r}:\n"
         "  try:\n"
@@ -258,11 +455,37 @@ def build_probe_code(overlay_dir: str = "") -> str:
         "  info['torch'] = torch.__version__\n"
         "  info['cuda_built'] = getattr(torch.version, 'cuda', '') or ''\n"
         "  info['cuda_avail'] = bool(torch.cuda.is_available())\n"
+        "  try:\n"
+        "    info['arch_list'] = list(getattr(torch.cuda, 'get_arch_list', lambda: [])() or [])\n"
+        "  except Exception:\n"
+        "    pass\n"
         "  if info['cuda_avail']:\n"
         "    try:\n"
         "      info['gpu_name'] = torch.cuda.get_device_name(0)\n"
+        "      cap = torch.cuda.get_device_capability(0)\n"
+        "      info['compute_cap'] = f'{cap[0]}.{cap[1]}'\n"
+        "      info['cuda_sm'] = f'sm_{cap[0]}{cap[1]}'\n"
+        "      props = torch.cuda.get_device_properties(0)\n"
+        "      info['vram_gb'] = round(getattr(props, 'total_memory', 0) / (1024 ** 3), 1)\n"
         "    except Exception:\n"
         "      pass\n"
+        "    try:\n"
+        "      _a = torch.ones((4, 4), dtype=torch.float16, device='cuda')\n"
+        "      _ = (_a @ _a).sum().item()\n"
+        "      torch.cuda.synchronize()\n"
+        "      info['cuda_kernel_ok'] = True\n"
+        "    except Exception as _ce:\n"
+        "      info['cuda_kernel_ok'] = False\n"
+        "      info['cuda_error'] = f'{type(_ce).__name__}: {_ce}'\n"
+        "    if info['cuda_kernel_ok']:\n"
+        "      try:\n"
+        "        if getattr(torch.cuda, 'is_bf16_supported', lambda: False)():\n"
+        "          _b = torch.ones((4, 4), dtype=torch.bfloat16, device='cuda')\n"
+        "          _ = (_b @ _b).sum().item()\n"
+        "          torch.cuda.synchronize()\n"
+        "          info['bf16_ok'] = True\n"
+        "      except Exception:\n"
+        "        info['bf16_ok'] = False\n"
         "print('PROBE_JSON:' + json.dumps(info))\n"
     )
 
@@ -307,21 +530,39 @@ def validate_runtime_dir(runtime_dir: str, use_cache: bool = True, overlay_dir: 
         for ln in out.splitlines():
             if ln.startswith("PROBE_JSON:"):
                 data = json.loads(ln[len("PROBE_JSON:"):])
-                failures = data.get("failures", {}) or {}
-                missing = list(failures.keys())
-                ok = len(failures) == 0
+                failures = dict(data.get("failures", {}) or {})
                 tv = data.get("torch", "")
                 cb = data.get("cuda_built", "")
                 ca = bool(data.get("cuda_avail", False))
                 gn = data.get("gpu_name", "")
                 pv = data.get("python_version", "")
+                cuda_sm = str(data.get("cuda_sm", "") or "")
+                cuda_kernel_ok = bool(data.get("cuda_kernel_ok", False))
+                cuda_error = str(data.get("cuda_error", "") or "")
+                bf16_ok = bool(data.get("bf16_ok", False))
+                arch_list = list(data.get("arch_list") or [])
+                cuda_compatible = (not ca) or cuda_kernel_ok
+                if ca and not cuda_kernel_ok:
+                    failures["cuda_kernel"] = (
+                        cuda_error
+                        or f"GPU {gn} ({cuda_sm}) incompatible with PyTorch {tv} (CUDA {cb})"
+                    )
+                missing = list(failures.keys())
+                ok = len(failures) == 0
                 if ok:
-                    if ca:
-                        summary = f"Ready · PyTorch {tv} (CUDA {cb} Active · {gn})"
+                    if ca and cuda_kernel_ok:
+                        sm_txt = f" {cuda_sm}" if cuda_sm else ""
+                        summary = f"Ready · PyTorch {tv} (CUDA {cb} · {gn}{sm_txt} Verified)"
                     elif cb:
                         summary = f"Ready · PyTorch {tv} (CUDA {cb} + CPU Dual Engine)"
                     else:
                         summary = f"Ready · PyTorch {tv} (CPU Engine)"
+                elif ca and not cuda_kernel_ok:
+                    sm_txt = f" ({cuda_sm})" if cuda_sm else ""
+                    summary = (
+                        f"CUDA Incompatible · {gn}{sm_txt} cannot run on PyTorch {tv} (CUDA {cb}) "
+                        "— switch to managed CUDA runtime"
+                    )
                 else:
                     summary = f"Incomplete · Missing/Incompatible: {', '.join(missing[:4])}"
                 res = {
@@ -331,6 +572,12 @@ def validate_runtime_dir(runtime_dir: str, use_cache: bool = True, overlay_dir: 
                     "torch_version": tv,
                     "cuda_built": cb,
                     "cuda_available": ca,
+                    "cuda_kernel_ok": cuda_kernel_ok,
+                    "cuda_compatible": cuda_compatible,
+                    "cuda_sm": cuda_sm,
+                    "cuda_error": cuda_error,
+                    "bf16_ok": bf16_ok,
+                    "arch_list": arch_list,
                     "gpu_name": gn,
                     "missing": missing,
                     "failures": failures,
@@ -392,19 +639,19 @@ def _resolve_pytorch_wheel_url(index_base: str, pkg: str, ver: str) -> Tuple[Opt
 
 
 class RuntimeInstaller:
-    """Downloads official Python 3.12 Embeddable + pip + official PyTorch (CPU or CUDA 12.4) & HF packages."""
+    """Downloads official Python 3.12 Embeddable + pip + official PyTorch (CPU or matched CUDA 11.8–13.0) & HF packages."""
 
     def __init__(
         self,
         runtime_dir: str,
-        profile: str = "cuda124",  # "cpu" | "cuda124"
+        profile: str = "auto",  # "auto" | "cpu" | "cuda118" | "cuda124" | "cuda126" | "cuda128" | "cuda130"
         use_pypi_mirror: bool = False,
         on_log: Optional[Callable[[str], None]] = None,
         on_progress: Optional[Callable[[int, str], None]] = None,
         should_cancel: Optional[Callable[[], bool]] = None,
     ):
         self.runtime_dir = normalize_runtime_dir(runtime_dir)
-        self.profile = profile if profile in ("cpu", "cuda124") else "cpu"
+        self.profile = resolve_profile(profile)
         self.use_pypi_mirror = use_pypi_mirror
         self.on_log = on_log or (lambda s: None)
         self.on_progress = on_progress or (lambda pct, msg: None)
@@ -444,7 +691,7 @@ class RuntimeInstaller:
         # Check size & Range support; use multi-connection downloader for >=32 MB files
         if resumable:
             try:
-                with requests.get(url, headers={"Range": "bytes=0-0", "User-Agent": "Picture2SVG/0.9.2.1"},
+                with requests.get(url, headers={"Range": "bytes=0-0", "User-Agent": "Picture2SVG/0.9.2.2"},
                                   stream=True, timeout=(15, 30), allow_redirects=True) as pr:
                     if pr.status_code == 206:
                         m_tot = re.search(r"/(\d+)\s*$", pr.headers.get("Content-Range", ""))
@@ -655,16 +902,12 @@ class RuntimeInstaller:
                     pass
 
             # Step 3: Download official PyTorch & Torchvision wheels directly with real-time MB/s progress
-            if self.profile == "cuda124":
-                torch_idx = PYTORCH_CUDA124_INDEX
-                torch_ver = "2.6.0+cu124"
-                tv_ver = "0.21.0+cu124"
-                title = "Official PyTorch 2.6.0 (NVIDIA CUDA 12.4)"
-            else:
-                torch_idx = PYTORCH_CPU_INDEX
-                torch_ver = "2.6.0+cpu"
-                tv_ver = "0.21.0+cpu"
-                title = "Official PyTorch 2.6.0 (CPU)"
+            spec = CUDA_PROFILES.get(self.profile) or CUDA_PROFILES["cpu"]
+            torch_idx = spec["index"]
+            torch_ver = spec["torch"]
+            tv_ver = spec["torchvision"]
+            title = spec["title"]
+            self._log(f"Selected PyTorch profile: {self.profile} -> {title}")
 
             pypi_idx = PYPI_MIRROR_INDEX if self.use_pypi_mirror else PYPI_OFFICIAL_INDEX
             wheel_dir = os.path.join(self.runtime_dir, "wheel_cache")
@@ -688,21 +931,34 @@ class RuntimeInstaller:
             if local_wheels:
                 torch_cmd = [
                     py_exe, "-m", "pip", "install",
+                    "--upgrade", "--force-reinstall", "--no-deps",
+                    "--no-warn-script-location",
+                ] + local_wheels
+                if not self._run_cmd_stream(torch_cmd, 65, 74, f"Installing {title}"):
+                    return False, f"Failed installing {title}"
+                # Ensure PyTorch dependencies (cuda runtime wheels / typing-extensions / sympy / filelock / jinja2) are installed
+                dep_cmd = [
+                    py_exe, "-m", "pip", "install",
                     "--no-warn-script-location",
                     "--index-url", pypi_idx,
                     "--extra-index-url", torch_idx,
-                ] + local_wheels
+                    f"torch=={torch_ver}",
+                    f"torchvision=={tv_ver}",
+                ]
+                if not self._run_cmd_stream(dep_cmd, 74, 76, f"Resolving {title} dependencies"):
+                    return False, f"Failed resolving dependencies for {title}"
             else:
                 torch_cmd = [
                     py_exe, "-m", "pip", "install",
+                    "--upgrade",
                     "--no-warn-script-location",
                     "--index-url", torch_idx,
                     "--extra-index-url", pypi_idx,
                     f"torch=={torch_ver}",
                     f"torchvision=={tv_ver}",
                 ]
-            if not self._run_cmd_stream(torch_cmd, 65, 76, f"Installing {title}"):
-                return False, f"Failed installing {title}"
+                if not self._run_cmd_stream(torch_cmd, 65, 76, f"Installing {title}"):
+                    return False, f"Failed installing {title}"
 
             # Clean wheel cache after successful torch install to save disk space
             for w in local_wheels:
@@ -792,6 +1048,65 @@ class RuntimeReuser(RuntimeInstaller):
             pass
         return None
 
+    def _has_pip(self) -> bool:
+        try:
+            r = subprocess.run(
+                [self.python_exe, "-m", "pip", "--version"],
+                capture_output=True, text=True, timeout=10, creationflags=_creation_flags(),
+            )
+            return r.returncode == 0
+        except Exception:
+            return False
+
+    def _find_uv(self) -> Optional[str]:
+        py_dir = os.path.dirname(os.path.abspath(self.python_exe))
+        parent = os.path.dirname(py_dir)
+        app_root = str(self.candidate.get("app_root", "") or "")
+        for c in (
+            os.path.join(py_dir, "uv.exe"),
+            os.path.join(parent, "uv.exe"),
+            os.path.join(app_root, "uv.exe") if app_root else "",
+            shutil.which("uv") or "",
+        ):
+            if c and os.path.isfile(c):
+                return c
+        return None
+
+    def _ensure_isolated_pip_tool(self) -> Optional[str]:
+        """Extract pure-Python pip wheel into Overlays/_pip_tool when user venv lacks pip & uv."""
+        tool_dir = os.path.join(overlays_root(), "_pip_tool")
+        if os.path.isdir(os.path.join(tool_dir, "pip")):
+            return tool_dir
+        try:
+            r = requests.get("https://pypi.org/pypi/pip/json", timeout=15)
+            r.raise_for_status()
+            data = r.json() or {}
+            whl_url = ""
+            for u in data.get("urls") or []:
+                fn = str(u.get("filename", ""))
+                if fn.endswith("-py3-none-any.whl"):
+                    whl_url = str(u.get("url", ""))
+                    break
+            if not whl_url:
+                return None
+            whl_path = os.path.join(overlays_root(), "pip_tool.whl")
+            if not self._download_file(whl_url, whl_path, "pip tool", 10, 17, resumable=False):
+                return None
+            tmp_tool = tool_dir + ".tmp"
+            shutil.rmtree(tmp_tool, ignore_errors=True)
+            with zipfile.ZipFile(whl_path, "r") as zf:
+                zf.extractall(tmp_tool)
+            try:
+                os.remove(whl_path)
+            except Exception:
+                pass
+            shutil.rmtree(tool_dir, ignore_errors=True)
+            os.replace(tmp_tool, tool_dir)
+            return tool_dir
+        except Exception as e:
+            self._log(f"Isolated pip tool bootstrap failed: {e}")
+            return None
+
     def run(self) -> Tuple[bool, str]:
         try:
             self._log(f"Reusing existing environment: {self.label} ({self.python_exe})")
@@ -812,16 +1127,39 @@ class RuntimeReuser(RuntimeInstaller):
                 os.makedirs(tmp_dir, exist_ok=True)
 
                 self._prog(18, f"Installing {len(self.overlay_pkgs)} compatibility packages into isolated overlay…")
-                cmd = [
-                    self.python_exe, "-m", "pip", "install",
+                common_flags = [
                     "--target", tmp_dir,
                     "--no-deps",
-                    "--only-binary=:all:",
-                    "--prefer-binary",
-                    "--no-warn-script-location",
-                    "--disable-pip-version-check",
                     "--index-url", idx,
-                ] + self.overlay_pkgs
+                ]
+                if self._has_pip():
+                    cmd = [
+                        self.python_exe, "-m", "pip", "install",
+                        "--only-binary=:all:", "--prefer-binary",
+                        "--no-warn-script-location", "--disable-pip-version-check",
+                    ] + common_flags + self.overlay_pkgs
+                else:
+                    uv_exe = self._find_uv()
+                    if uv_exe:
+                        self._log(f"Using uv to populate isolated overlay: {uv_exe}")
+                        cmd = [
+                            uv_exe, "pip", "install",
+                            "--python", self.python_exe,
+                        ] + common_flags + self.overlay_pkgs
+                    else:
+                        tool_dir = self._ensure_isolated_pip_tool()
+                        if not tool_dir:
+                            shutil.rmtree(tmp_dir, ignore_errors=True)
+                            return False, "No pip or uv found in target Python environment"
+                        boot_pip = (
+                            f"import sys; sys.path.insert(0, {tool_dir!r}); "
+                            "from pip._internal.cli.main import main; sys.exit(main(sys.argv[1:]))"
+                        )
+                        cmd = [
+                            self.python_exe, "-c", boot_pip, "install",
+                            "--only-binary=:all:", "--prefer-binary",
+                            "--no-warn-script-location", "--disable-pip-version-check",
+                        ] + common_flags + self.overlay_pkgs
 
                 if not self._run_cmd_stream(cmd, 18, 85, "Installing overlay packages"):
                     shutil.rmtree(tmp_dir, ignore_errors=True)

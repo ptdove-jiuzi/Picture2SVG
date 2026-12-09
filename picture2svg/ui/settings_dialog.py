@@ -106,19 +106,28 @@ class RuntimeWidget(QWidget):
         lay.addRow(self.lbl_detected, det_wrap)
 
         self.found_hint = QLabel("")
-        self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
         self.found_hint.setWordWrap(True)
         lay.addRow("", self.found_hint)
 
+        self.cuda_tip_card = QFrame()
+        self.cuda_tip_card.setObjectName("CudaTipCard")
+        tip_lay = QVBoxLayout(self.cuda_tip_card)
+        tip_lay.setContentsMargins(11, 8, 11, 9)
+        tip_lay.setSpacing(0)
+        self.cuda_tip_label = QLabel()
+        self.cuda_tip_label.setWordWrap(True)
+        tip_lay.addWidget(self.cuda_tip_label)
+        lay.addRow("", self.cuda_tip_card)
+
         self.lbl_prof = QLabel()
         self.prof_combo = QComboBox()
-        self.prof_combo.addItem("", "cuda124")
-        self.prof_combo.addItem("", "cpu")
-        gi = gpu_info()
+        for key in ("auto", "cuda128", "cuda130", "cuda126", "cuda124", "cuda118", "cpu"):
+            self.prof_combo.addItem("", key)
         saved_prof = settings.get("runtime_profile", "auto")
-        if saved_prof not in ("cuda124", "cpu"):
-            saved_prof = "cuda124" if gi.get("cuda_available") else "cpu"
-        self.prof_combo.setCurrentIndex(0 if saved_prof == "cuda124" else 1)
+        p_idx = self.prof_combo.findData(saved_prof)
+        if p_idx < 0:
+            p_idx = 0
+        self.prof_combo.setCurrentIndex(p_idx)
         lay.addRow(self.lbl_prof, self.prof_combo)
 
         self.lbl_pypi = QLabel()
@@ -130,16 +139,13 @@ class RuntimeWidget(QWidget):
 
         act_row = QHBoxLayout()
         self.install_btn = QPushButton()
-        self.install_btn.setStyleSheet(
-            "QPushButton { background:#0284C7; color:#FFFFFF; border:1px solid #38BDF8; "
-            "border-radius:6px; padding:6px 14px; font-weight:700; }"
-            "QPushButton:hover { background:#0369A1; }"
-            "QPushButton:disabled { background:#131B2E; color:#475569; border-color:#1E293B; }"
-        )
         self.install_btn.clicked.connect(self._install)
+        self.switch_managed_btn = QPushButton()
+        self.switch_managed_btn.clicked.connect(self._switch_to_managed_runtime)
         self.check_btn = QPushButton()
         self.check_btn.clicked.connect(lambda: self._refresh_status(force=True))
         act_row.addWidget(self.install_btn, 1)
+        act_row.addWidget(self.switch_managed_btn)
         act_row.addWidget(self.check_btn)
         w_act = QWidget()
         w_act.setLayout(act_row)
@@ -160,11 +166,7 @@ class RuntimeWidget(QWidget):
 
         self.log_box = QPlainTextEdit()
         self.log_box.setReadOnly(True)
-        self.log_box.setMaximumHeight(110)
-        self.log_box.setStyleSheet(
-            "QPlainTextEdit { background:#0B0F19; color:#94A3B8; border:1px solid #1E293B; "
-            "border-radius:6px; font-family:Consolas, monospace; font-size:11px; }"
-        )
+        self.log_box.setMaximumHeight(86)
         lay.addRow("", self.log_box)
 
         self.note_label = QLabel()
@@ -184,6 +186,7 @@ class RuntimeWidget(QWidget):
             self.log_box.setPlainText("\n".join(DOWNLOAD_BUS.env_logs))
         if DOWNLOAD_BUS.is_env_running():
             self.install_btn.setEnabled(False)
+            self.switch_managed_btn.setEnabled(False)
             self.check_btn.setEnabled(False)
             self.use_btn.setEnabled(False)
             self.prog_bar.setValue(DOWNLOAD_BUS.env_pct)
@@ -219,6 +222,18 @@ class RuntimeWidget(QWidget):
             f"QPushButton:hover {{ background:{p['accent_hover']}; }}"
             f"QPushButton:disabled {{ background:{p['bg_elevated']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
         )
+        self.switch_managed_btn.setStyleSheet(
+            f"QPushButton {{ background:{p['warn_soft']}; color:{p['warn_text']}; border:1px solid {p['warn']}; "
+            "border-radius:6px; padding:6px 12px; font-weight:700; }"
+            f"QPushButton:hover {{ background:{p['warn']}; color:#FFFFFF; }}"
+            f"QPushButton:disabled {{ background:{p['bg_elevated']}; color:{p['text_muted']}; border-color:{p['border']}; }}"
+        )
+        self.cuda_tip_card.setStyleSheet(
+            f"QFrame#CudaTipCard {{ background:{p['warn_soft']}; border:1px solid {p['warn']}; border-radius:7px; }}"
+        )
+        self.cuda_tip_label.setStyleSheet(
+            f"color:{p['text']}; background:transparent; border:none; font-size:11.5px; line-height:1.35;"
+        )
         self.found_hint.setStyleSheet(f"color:{p['text_secondary']}; font-size:11px;")
         self.prog_label.setStyleSheet(f"color:{p['accent_text']}; font-size:11.5px;")
         self.log_box.setStyleSheet(
@@ -226,6 +241,7 @@ class RuntimeWidget(QWidget):
             "border-radius:6px; font-family:Consolas, monospace; font-size:11px; }"
         )
         self.note_label.setStyleSheet(f"color:{p['text_muted']}; font-size:11px;")
+        self._on_found_changed()
 
     def _overlay_for_dir(self, d: str) -> str:
         ov_dir = str(self.settings.get("runtime_overlay_dir", "") or "").strip()
@@ -242,13 +258,30 @@ class RuntimeWidget(QWidget):
         self.lbl_detected.setText(tr("lbl_detected_envs"))
         self.scan_btn.setText(tr("btn_scan_envs"))
         self.use_btn.setText(tr("btn_use_env"))
+        self.cuda_tip_label.setText(tr("env_cuda_fallback_tip"))
         self.lbl_prof.setText(tr("lbl_runtime_profile"))
-        self.prof_combo.setItemText(0, tr("prof_cuda124"))
-        self.prof_combo.setItemText(1, tr("prof_cpu"))
+        gi = gpu_info()
+        rec_key = str(gi.get("recommended_profile", "cpu") or "cpu")
+        rec_spec = env_manager.CUDA_PROFILES.get(rec_key, env_manager.CUDA_PROFILES["cpu"])
+        rec_name = f"CUDA {rec_spec['cuda_label']}" if rec_key != "cpu" else "CPU"
+        prof_labels = {
+            "auto": tr("prof_auto", rec=rec_name),
+            "cuda128": tr("prof_cuda128"),
+            "cuda130": tr("prof_cuda130"),
+            "cuda126": tr("prof_cuda126"),
+            "cuda124": tr("prof_cuda124"),
+            "cuda118": tr("prof_cuda118"),
+            "cpu": tr("prof_cpu"),
+        }
+        for i in range(self.prof_combo.count()):
+            k = self.prof_combo.itemData(i)
+            if k in prof_labels:
+                self.prof_combo.setItemText(i, prof_labels[k])
         self.lbl_pypi.setText(tr("lbl_pypi_source"))
         self.pypi_combo.setItemText(0, tr("pypi_official"))
         self.pypi_combo.setItemText(1, tr("pypi_mirror"))
         self.install_btn.setText(tr("btn_install_env"))
+        self.switch_managed_btn.setText(tr("btn_switch_managed"))
         self.check_btn.setText(tr("btn_recheck_env"))
         self.note_label.setText(tr("env_note"))
         self._refresh_status()
@@ -304,10 +337,11 @@ class RuntimeWidget(QWidget):
             self._apply_status_info(info)
 
     def _on_scan_started(self):
+        p = palette()
         self.scan_btn.setEnabled(False)
         self.use_btn.setEnabled(False)
         self.found_hint.setText(tr("env_scan_running"))
-        self.found_hint.setStyleSheet("color:#38BDF8; font-size:11px;")
+        self.found_hint.setStyleSheet(f"color:{p['accent_text']}; font-size:11px;")
 
     def _on_scan_progress(self, msg: str):
         if ENV_SCANNER.is_running():
@@ -318,6 +352,7 @@ class RuntimeWidget(QWidget):
         self._populate_detected(envs)
 
     def _populate_detected(self, envs: list):
+        p = palette()
         self.found_combo.blockSignals(True)
         self.found_combo.clear()
         usable = 0
@@ -328,9 +363,18 @@ class RuntimeWidget(QWidget):
                 short = "Ready" if st == "ready" else f"+{e.get('overlay_mb', 0)} MB"
             else:
                 short = "N/A"
-            dev = f"CUDA {e['gpu_name']}" if e.get("cuda_available") and e.get("gpu_name") else (
-                "CUDA" if e.get("cuda_available") else "CPU"
-            )
+            cb = str(e.get("cuda_built", "") or "")
+            if e.get("cuda_available"):
+                if e.get("cuda_kernel_ok", True):
+                    gn = e.get("gpu_name") or ""
+                    sm = e.get("cuda_sm") or ""
+                    tag = f"CUDA {cb}" if cb else "CUDA"
+                    extra = " · ".join(x for x in (gn, sm) if x)
+                    dev = f"{tag} ({extra})" if extra else tag
+                else:
+                    dev = f"CUDA {cb} Incompatible"
+            else:
+                dev = "CPU"
             tv = e.get("torch") or "no torch"
             pv_parts = str(e.get("python") or "?").split(".")
             pv = ".".join(pv_parts[:2]) if len(pv_parts) >= 2 else str(e.get("python") or "?")
@@ -339,12 +383,13 @@ class RuntimeWidget(QWidget):
         self.found_combo.blockSignals(False)
         if not envs:
             self.found_hint.setText(tr("env_scan_none"))
-            self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
+            self.found_hint.setStyleSheet(f"color:{p['text_secondary']}; font-size:11px;")
             self.use_btn.setEnabled(False)
         else:
             self._on_found_changed()
 
     def _on_found_changed(self):
+        p = palette()
         cand = self.found_combo.currentData()
         if not isinstance(cand, dict):
             self.use_btn.setEnabled(False)
@@ -356,13 +401,13 @@ class RuntimeWidget(QWidget):
         self.use_btn.setEnabled((st in ("ready", "overlay")) and not running)
         if st == "ready":
             self.found_hint.setText(tr("env_status_ready"))
-            self.found_hint.setStyleSheet("color:#34D399; font-size:11px;")
+            self.found_hint.setStyleSheet(f"color:{p['success_text']}; font-size:11px;")
         elif st == "overlay":
             self.found_hint.setText(tr("env_status_overlay", mb=cand.get("overlay_mb", 15)))
-            self.found_hint.setStyleSheet("color:#38BDF8; font-size:11px;")
+            self.found_hint.setStyleSheet(f"color:{p['accent_text']}; font-size:11px;")
         else:
             self.found_hint.setText(tr("env_status_unusable", reason=cand.get("reason", "")))
-            self.found_hint.setStyleSheet("color:#94A3B8; font-size:11px;")
+            self.found_hint.setStyleSheet(f"color:{p['danger_text']}; font-size:11px;")
 
     def _use_selected_env(self):
         cand = self.found_combo.currentData()
@@ -374,6 +419,7 @@ class RuntimeWidget(QWidget):
         self.log_box.clear()
         self.prog_bar.setValue(0)
         self.install_btn.setEnabled(False)
+        self.switch_managed_btn.setEnabled(False)
         self.check_btn.setEnabled(False)
         self.use_btn.setEnabled(False)
         DOWNLOAD_BUS.start_env_reuse(cand, mirror)
@@ -381,10 +427,16 @@ class RuntimeWidget(QWidget):
     def _install(self):
         raw_d = self.dir_edit.text().strip()
         if not raw_d:
-            return
+            raw_d = env_manager.default_runtime_dir()
         d = env_manager.normalize_runtime_dir(raw_d)
+        # Never overwrite an external/ComfyUI directory — redirect to Picture2SVG's managed runtime dir
+        if self.settings.get("runtime_source", "installed") not in ("", "installed") or self._overlay_for_dir(d):
+            d = env_manager.default_runtime_dir()
+            self.settings["runtime_overlay_dir"] = ""
+            self.settings["runtime_overlay_for"] = ""
+            self.settings["runtime_source"] = "installed"
         self.dir_edit.setText(d)
-        prof = self.prof_combo.currentData()
+        prof = self.prof_combo.currentData() or "auto"
         mirror = bool(self.pypi_combo.currentData())
         self.settings["runtime_dir"] = d
         self.settings["runtime_profile"] = prof
@@ -394,9 +446,42 @@ class RuntimeWidget(QWidget):
         self.log_box.clear()
         self.prog_bar.setValue(0)
         self.install_btn.setEnabled(False)
+        self.switch_managed_btn.setEnabled(False)
         self.check_btn.setEnabled(False)
         self.use_btn.setEnabled(False)
         DOWNLOAD_BUS.start_env_download(d, prof, mirror)
+
+    def _switch_to_managed_runtime(self):
+        managed_dir = env_manager.default_runtime_dir()
+        rec_prof = self.prof_combo.currentData() or "auto"
+        mirror = bool(self.pypi_combo.currentData())
+        self.dir_edit.setText(managed_dir)
+        self.settings["runtime_dir"] = managed_dir
+        self.settings["runtime_overlay_dir"] = ""
+        self.settings["runtime_overlay_for"] = ""
+        self.settings["runtime_source"] = "installed"
+        self.settings["runtime_profile"] = rec_prof
+        self.settings["use_pypi_mirror"] = mirror
+        self.settings.save()
+        env_manager.invalidate_runtime_cache()
+
+        # If our own managed runtime already exists and is CUDA-compatible, switch immediately
+        if env_manager.resolve_python_exe(managed_dir):
+            info = env_manager.validate_runtime_dir(managed_dir, use_cache=False, overlay_dir="")
+            if info.get("ok"):
+                self._apply_status_info(info)
+                self.prog_bar.setValue(100)
+                self.prog_label.setText(tr("env_switched_managed_ready", summary=info.get("summary", "Ready")))
+                self.changed.emit()
+                return
+
+        self.log_box.clear()
+        self.prog_bar.setValue(0)
+        self.install_btn.setEnabled(False)
+        self.switch_managed_btn.setEnabled(False)
+        self.check_btn.setEnabled(False)
+        self.use_btn.setEnabled(False)
+        DOWNLOAD_BUS.start_env_download(managed_dir, rec_prof, mirror)
 
     def _on_prog(self, pct: int, msg: str):
         self.prog_bar.setValue(max(0, min(100, pct)))
@@ -404,6 +489,7 @@ class RuntimeWidget(QWidget):
 
     def _on_done(self, ok: bool, summary: str):
         self.install_btn.setEnabled(True)
+        self.switch_managed_btn.setEnabled(True)
         self.check_btn.setEnabled(True)
         if ok:
             self.dir_edit.setText(self.settings.get("runtime_dir", self.dir_edit.text()))
@@ -1221,12 +1307,15 @@ class SettingsDialog(QDialog):
 
         gi = gpu_info()
         p = palette()
+        rec_key = str(gi.get("recommended_profile", "cpu") or "cpu")
+        rec_spec = env_manager.CUDA_PROFILES.get(rec_key, env_manager.CUDA_PROFILES["cpu"])
+        cuda_lbl = gi.get("driver_cuda") or (rec_spec["cuda_label"] if rec_key != "cpu" else "12.8")
         if gi["cuda_available"]:
             self.gpu_label.setText(
-                tr("gpu_probe_ok", name=gi["name"], vram=gi["vram_gb"], cuda="12.4"))
+                tr("gpu_probe_ok", name=gi["name"], vram=gi["vram_gb"], cuda=cuda_lbl))
             self.gpu_label.setStyleSheet(f"color:{p['success_text']}; font-size:11px; font-weight:600;")
         else:
-            self.gpu_label.setText(tr("gpu_probe_none", cuda="12.4"))
+            self.gpu_label.setText(tr("gpu_probe_none", cuda="11.8–13.0"))
             self.gpu_label.setStyleSheet(f"color:{p['accent_text']}; font-size:11px;")
 
         self.lbl_prec.setText(tr("lbl_precision"))

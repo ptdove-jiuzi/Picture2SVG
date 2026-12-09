@@ -258,12 +258,12 @@ class AbortCriteria(StoppingCriteria):
 # ---------------------------------------------------------------------------
 # low-memory SAM global attention (CPU only, seq > 8192)
 # ---------------------------------------------------------------------------
-def _patch_sam_attention_low_mem(model, enabled: bool) -> bool:
+def _patch_sam_attention_low_mem(model, enabled: bool, allow_cuda: bool = False) -> bool:
     """Monkey-patch deepencoder.Attention.forward with a row-chunked version.
 
     The original materializes a full (heads, L, L) relative-position bias —
     ~400 MB at 1024² but ~6.4 GB transient at 2048². The chunked version
-    computes the same result block-by-block. CUDA defers to the original.
+    computes the same result block-by-block.
     """
     try:
         root_pkg = type(model).__module__.rsplit(".", 1)[0]
@@ -276,7 +276,7 @@ def _patch_sam_attention_low_mem(model, enabled: bool) -> bool:
         def chunked_forward(self, x):
             B, H, W, _ = x.shape
             L = H * W
-            if (not enabled) or x.is_cuda or L <= 8192 or not self.use_rel_pos:
+            if (not enabled) or (x.is_cuda and not allow_cuda) or L <= 8192 or not self.use_rel_pos:
                 return original_forward(self, x)
             qkv = self.qkv(x).reshape(B, L, 3, self.num_heads, -1).permute(2, 0, 3, 1, 4)
             q, k, v = qkv.reshape(3, B * self.num_heads, L, -1).unbind(0)
@@ -348,6 +348,37 @@ class ModelRunner:
             return "cpu"
         return want
 
+    def _verify_cuda_and_dtype(self) -> str:
+        """Run a real 4x4 CUDA kernel test before loading 6.7 GB weights and pick bf16 vs fp16."""
+        gpu_name = "NVIDIA GPU"
+        sm_txt = "unknown SM"
+        cb = getattr(torch.version, "cuda", "") or "unknown"
+        try:
+            gpu_name = torch.cuda.get_device_name(0)
+            cap = torch.cuda.get_device_capability(0)
+            sm_txt = f"sm_{cap[0]}{cap[1]}"
+        except Exception:
+            pass
+        try:
+            a = torch.ones((4, 4), dtype=torch.float16, device="cuda")
+            _ = (a @ a).sum().item()
+            torch.cuda.synchronize()
+        except Exception as e:
+            raise RuntimeError(
+                f"CUDA kernel execution failed on {gpu_name} ({sm_txt}) with PyTorch {torch.__version__} "
+                f"(CUDA {cb}): {type(e).__name__}: {e}. "
+                "Please open Settings -> Runtime Environment and switch to Picture2SVG's managed CUDA runtime."
+            ) from e
+        try:
+            if getattr(torch.cuda, "is_bf16_supported", lambda: False)():
+                b = torch.ones((4, 4), dtype=torch.bfloat16, device="cuda")
+                _ = (b @ b).sum().item()
+                torch.cuda.synchronize()
+                return "bf16"
+        except Exception:
+            pass
+        return "fp16"
+
     def load(self):
         from picture2svg.core.model_manager import ensure_cpu_patch
         st = ensure_cpu_patch(self.model_dir)
@@ -370,14 +401,20 @@ class ModelRunner:
 
         self.device = self._resolve_device()
         precision = self.precision
-        if precision == "auto":
-            precision = "bf16" if self.device == "cuda" else recommend_precision()
-        if self.device == "cuda" and precision in ("int8", "mmap"):
-            precision = "bf16"   # keep official fidelity on GPU
-        if precision == "int8" and sys.platform.startswith("win"):
-            self.progress("precision_note",
-                          "int8 unavailable on Windows wheels; using mmap")
-            precision = "mmap"
+        if self.device == "cuda":
+            cuda_dtype = self._verify_cuda_and_dtype()
+            if cuda_dtype == "fp16":
+                self.progress("precision_note", "GPU lacks native BF16; using FP16 on CUDA")
+                precision = "fp16"
+            elif precision in ("auto", "int8", "mmap", "bf16"):
+                precision = "bf16"
+        else:
+            if precision == "auto":
+                precision = recommend_precision()
+            if precision == "int8" and sys.platform.startswith("win"):
+                self.progress("precision_note",
+                              "int8 unavailable on Windows wheels; using mmap")
+                precision = "mmap"
         self.precision = precision
 
         model = self._stream_load(precision)
@@ -385,8 +422,17 @@ class ModelRunner:
         model.eval()
         if self.device == "cuda":
             self._move_model_to_cuda_staged(model)
-        if self.low_mem and self.device == "cpu":
-            _patch_sam_attention_low_mem(model, True)
+        if self.low_mem:
+            if self.device == "cpu":
+                _patch_sam_attention_low_mem(model, True, allow_cuda=False)
+            elif self.device == "cuda":
+                try:
+                    props = torch.cuda.get_device_properties(0)
+                    vram_gb = getattr(props, "total_memory", 0) / (1024 ** 3)
+                    if vram_gb <= 12.5:
+                        _patch_sam_attention_low_mem(model, True, allow_cuda=True)
+                except Exception:
+                    pass
         self.model = model
         vram_info = ""
         if self.device == "cuda" and torch.cuda.is_available():
@@ -405,7 +451,8 @@ class ModelRunner:
         so the UI never stalls on cloud PCs / WDDM drivers."""
         t0 = time.time()
         self.progress("weights", "Initializing CUDA context on NVIDIA GPU…")
-        _ = torch.zeros(1, dtype=torch.bfloat16, device="cuda")
+        init_dt = torch.float16 if self.precision == "fp16" else torch.bfloat16
+        _ = torch.zeros(1, dtype=init_dt, device="cuda")
         gpu_name = "CUDA GPU"
         try:
             gpu_name = torch.cuda.get_device_name(0)
@@ -479,8 +526,13 @@ class ModelRunner:
             raise FileNotFoundError("no model-*.safetensors in " + self.model_dir)
 
         prev_dtype = torch.get_default_dtype()
-        torch.set_default_dtype(torch.bfloat16 if precision in ("mmap", "bf16")
-                                else torch.float32)
+        if precision == "fp16":
+            target_dt = torch.float16
+        elif precision in ("mmap", "bf16"):
+            target_dt = torch.bfloat16
+        else:
+            target_dt = torch.float32
+        torch.set_default_dtype(target_dt)
         try:
             with init_empty_weights():
                 model = cls(config)
@@ -491,6 +543,7 @@ class ModelRunner:
             linear_specs = {}
 
             if precision == "int8":
+                from torch.ao.nn.quantized.modules.linear import Linear as QLinear  # noqa
                 def _collect(mod, prefix):
                     for name, child in list(mod.named_children()):
                         path = f"{prefix}.{name}" if prefix else name
@@ -510,7 +563,7 @@ class ModelRunner:
                 bufs = dict(model.named_buffers())
                 param_keys = set(params.keys())
             else:
-                # mmap / bf16: replace _parameters/_buffers entries directly —
+                # mmap / bf16 / fp16: replace _parameters/_buffers entries directly —
                 # assigning .data on a meta param raises "incompatible tensor type"
                 # None-valued entries are *removed* params (phantoms) — skip them
                 param_map = {}
@@ -525,7 +578,6 @@ class ModelRunner:
                             buf_map[prefix + bname] = (mod, bname)
                 param_keys = set(param_map.keys())
 
-            from torch.ao.nn.quantized.modules.linear import Linear as QLinear  # noqa
             loaded = set()
             pending_bias = {}
             t0 = time.time()
@@ -538,7 +590,9 @@ class ModelRunner:
                 keys = list(f.keys())
                 for key in keys:
                     tensor = f.get_tensor(key)
-                    if precision in ("mmap", "bf16"):
+                    if precision in ("mmap", "bf16", "fp16"):
+                        if precision == "fp16" and tensor.dtype == torch.bfloat16:
+                            tensor = tensor.to(torch.float16)
                         target = param_map.get(key) or buf_map.get(key)
                         if target is not None:
                             mod, name = target
@@ -602,8 +656,11 @@ class ModelRunner:
                 # from_pretrained behaviour exactly.
                 self.progress("weights",
                               f"zero-init {len(missing_biases)} unstored biases")
-                dtype = torch.bfloat16 if precision in ("mmap", "bf16") \
-                    else torch.float32
+                dtype = (
+                    torch.float16
+                    if precision == "fp16"
+                    else (torch.bfloat16 if precision in ("mmap", "bf16") else torch.float32)
+                )
                 device = "cuda" if use_cuda else "cpu"
                 with torch.no_grad():
                     for k in missing_biases:
@@ -638,8 +695,11 @@ class ModelRunner:
             transforms.ToTensor(),
             transforms.Normalize((0.5, 0.5, 0.5), (0.5, 0.5, 0.5)),
         ])
-        vision_dtype = torch.bfloat16 if self.precision in ("mmap", "bf16") \
-            else torch.float32
+        vision_dtype = (
+            torch.float16
+            if self.precision == "fp16"
+            else (torch.bfloat16 if self.precision in ("mmap", "bf16") else torch.float32)
+        )
         images_ori = image_transform(canvas).to(vision_dtype).unsqueeze(0)
 
         prompt_text = "<image> SVG:"
@@ -696,8 +756,9 @@ class ModelRunner:
         if on_stage:
             on_stage("vision_prefill")
         from contextlib import nullcontext
+        amp_dtype = torch.float16 if self.precision == "fp16" else torch.bfloat16
         amp_ctx = (
-            torch.autocast("cuda", dtype=torch.bfloat16)
+            torch.autocast("cuda", dtype=amp_dtype)
             if dev.type == "cuda"
             else nullcontext()
         )

@@ -189,12 +189,18 @@ STRINGS = {
         "lbl_runtime_dir": "Environment Folder:",
         "lbl_runtime_status": "Environment Status:",
         "lbl_runtime_profile": "Hardware Profile:",
-        "prof_cuda124": "NVIDIA GPU — Official PyTorch 2.6.0 + CUDA 12.4 (download.pytorch.org/whl/cu124)",
-        "prof_cpu": "CPU Only — Official PyTorch 2.6.0 CPU (download.pytorch.org/whl/cpu, Lightweight)",
+        "prof_auto": "Auto Match GPU & Driver (Recommended: {rec})",
+        "prof_cuda128": "NVIDIA RTX 50xx / 40xx / 30xx — PyTorch 2.7.1 + CUDA 12.8 (Blackwell sm_120+)",
+        "prof_cuda130": "NVIDIA Latest Driver — PyTorch 2.9.1 + CUDA 13.0",
+        "prof_cuda126": "NVIDIA RTX 40xx / 30xx — PyTorch 2.7.1 + CUDA 12.6",
+        "prof_cuda124": "NVIDIA RTX 40xx–20xx / GTX 10xx — PyTorch 2.6.0 + CUDA 12.4",
+        "prof_cuda118": "NVIDIA Older Driver (GTX 10xx / 9xx / Tesla) — PyTorch 2.7.1 + CUDA 11.8",
+        "prof_cpu": "CPU Only — Official PyTorch 2.7.1 CPU (Lightweight)",
         "lbl_pypi_source": "PyPI Package Index:",
         "pypi_official": "PyPI Official (https://pypi.org/simple)",
         "pypi_mirror": "Tsinghua PyPI Mirror (Fast in China)",
         "btn_install_env": "Download && Configure Official Environment",
+        "btn_switch_managed": "Switch to Managed CUDA Env",
         "btn_recheck_env": "Verify Environment",
         "lbl_detected_envs": "Detected AI Envs:",
         "btn_scan_envs": "Scan PC",
@@ -205,7 +211,16 @@ STRINGS = {
         "env_status_ready": "● Ready to use directly — 0 MB extra download.",
         "env_status_overlay": "● Reusable — needs only ~{mb} MB compatibility overlay (your original environment stays untouched).",
         "env_status_unusable": "● Not compatible: {reason}",
-        "env_note": "Official Sources Used:\n• Python 3.12 Embeddable: https://www.python.org/ftp/python/3.12.9/\n• PyTorch Official Wheels: https://download.pytorch.org/whl/ (cu124 or cpu)\n• HuggingFace Transformers & Safetensors: https://pypi.org/simple/\nYou can also click “Use Selected” to reuse ComfyUI / Conda / SD WebUI without re-downloading PyTorch.",
+        "env_cuda_fallback_tip": (
+            "CUDA Compatibility Notice: Picture2SVG supports almost all NVIDIA CUDA runtimes (CUDA 11.8 / 12.4 / 12.6 / 12.8 / 13.0, GTX 10xx to RTX 50xx). "
+            "If your current or ComfyUI CUDA environment is incompatible with your GPU or fails to run, click “Switch to Managed CUDA Env” below to install and switch to our own matched CUDA runtime (ComfyUI stays untouched)."
+        ),
+        "env_switched_managed_ready": "Switched to Picture2SVG's own verified CUDA runtime ({summary}).",
+        "cuda_err_switch_hint": (
+            "Tip: Your current Python/CUDA environment may not match this GPU architecture. "
+            "Open Settings → Runtime Environment and click “Switch to Managed CUDA Env” to use Picture2SVG's matched CUDA runtime."
+        ),
+        "env_note": "Official Sources Used:\n• Python 3.12 Embeddable: https://www.python.org/ftp/python/3.12.9/\n• PyTorch Official Wheels: https://download.pytorch.org/whl/ (cu118 / cu124 / cu126 / cu128 / cu130 / cpu)\n• HuggingFace Transformers & Safetensors: https://pypi.org/simple/\nYou can click “Use Selected” to reuse ComfyUI / Conda / SD WebUI, or “Switch to Managed CUDA Env” if CUDA kernels are incompatible.",
         "lbl_language": "Interface Language:",
         "lbl_theme": "Appearance Theme:",
         "theme_opt_dark": "Dark Obsidian (Default)",
@@ -279,7 +294,7 @@ STRINGS = {
 
         # Wizard
         "wiz_title": "Welcome to Picture2SVG — First-Time Setup Guide",
-        "wiz_intro": "<b>Picture2SVG</b> is a lightweight single-file application. To keep the installer compact (~55 MB), both the <b>Python + PyTorch Runtime Environment</b> and the <b>Baidu Unlimited-SVG Model (6.67 GB)</b> are downloaded on demand directly from official repositories into any drive you choose.<br><br><b>Quick Onboarding Steps:</b><br>1. <b>Runtime Environment</b>: Choose <i>NVIDIA CUDA 12.4</i> (if you have an NVIDIA GPU) or <i>CPU Mode</i> and click Download from official <code>python.org</code> &amp; <code>download.pytorch.org</code>.<br>2. <b>Model Directory</b>: Download <code>baidu/Unlimited-SVG</code> from official Hugging Face / ModelScope.<br>3. Open any picture and click <b>Vectorize</b>!",
+        "wiz_intro": "<b>Picture2SVG</b> is a lightweight single-file application. To keep the installer compact (~66 MB), both the <b>Python + PyTorch Runtime Environment</b> and the <b>Baidu Unlimited-SVG Model (6.67 GB)</b> are downloaded on demand directly from official repositories into any drive you choose.<br><br><b>Quick Onboarding Steps:</b><br>1. <b>Runtime Environment</b>: Reuse your local ComfyUI/AI environment, or choose <i>Auto Match NVIDIA CUDA / CPU Mode</i> in Settings from official <code>python.org</code> &amp; <code>download.pytorch.org</code>.<br>2. <b>Model Directory</b>: Download <code>baidu/Unlimited-SVG</code> from official Hugging Face / ModelScope.<br>3. Open any picture and click <b>Vectorize</b>!",
         "wiz_scanning": "Scanning this PC for existing ComfyUI / AI environments & model weights…",
         "wiz_btn_reuse": "Reuse Local {label} (PyTorch {torch} · {dev}) — Skip 2.5 GB Download",
         "wiz_btn_found_model": "Use Found Model Folder: {path}",
@@ -450,12 +465,18 @@ STRINGS = {
         "lbl_runtime_dir": "运行环境目录:",
         "lbl_runtime_status": "环境就绪状态:",
         "lbl_runtime_profile": "硬件加速方案:",
-        "prof_cuda124": "NVIDIA 显卡加速 — 官方 PyTorch 2.6.0 + CUDA 12.4 (download.pytorch.org/whl/cu124)",
-        "prof_cpu": "纯 CPU 模式 — 官方 PyTorch 2.6.0 CPU (download.pytorch.org/whl/cpu，体积轻量)",
+        "prof_auto": "自动匹配本机显卡与驱动（推荐: {rec}）",
+        "prof_cuda128": "NVIDIA RTX 50xx / 40xx / 30xx — PyTorch 2.7.1 + CUDA 12.8（支持 Blackwell 50系）",
+        "prof_cuda130": "NVIDIA 最新驱动 — PyTorch 2.9.1 + CUDA 13.0",
+        "prof_cuda126": "NVIDIA RTX 40xx / 30xx — PyTorch 2.7.1 + CUDA 12.6",
+        "prof_cuda124": "NVIDIA RTX 40xx–20xx / GTX 10xx — PyTorch 2.6.0 + CUDA 12.4",
+        "prof_cuda118": "NVIDIA 旧版驱动 (GTX 10xx / 9xx / Tesla) — PyTorch 2.7.1 + CUDA 11.8",
+        "prof_cpu": "仅 CPU 推理 — PyTorch 2.7.1 CPU 官方轻量化版",
         "lbl_pypi_source": "PyPI 官方/镜像源:",
         "pypi_official": "PyPI 官方源 (https://pypi.org/simple)",
         "pypi_mirror": "清华 TUNA 镜像源（国内高速）",
         "btn_install_env": "一键从官方仓库下载并配置环境",
+        "btn_switch_managed": "切换到软件独立 CUDA 环境",
         "btn_recheck_env": "重新检测环境",
         "lbl_detected_envs": "检测到 AI 环境:",
         "btn_scan_envs": "重新扫描",
@@ -466,7 +487,16 @@ STRINGS = {
         "env_status_ready": "● 可直接使用 — 无需额外下载任何依赖。",
         "env_status_overlay": "● 可复用 — 仅需下载约 {mb} MB 兼容包到独立隔离目录（绝不改动原环境）。",
         "env_status_unusable": "● 不可复用：{reason}",
-        "env_note": "全部采用官方直链下载配置：\n• Python 3.12 官方嵌入式环境: https://www.python.org/ftp/python/3.12.9/\n• PyTorch 官方仓库: https://download.pytorch.org/whl/ (cu124 或 cpu)\n• HuggingFace Transformers 依赖: https://pypi.org/simple/\n若电脑已装 ComfyUI / SD WebUI / Conda，可直接点击「使用选中环境」免下载运行。",
+        "env_cuda_fallback_tip": (
+            "CUDA 适配说明：本软件已适配绝大多数 NVIDIA CUDA 环境（CUDA 11.8 / 12.4 / 12.6 / 12.8 / 13.0，兼容 GTX 10 系至 RTX 50 系）。"
+            "如果当前或复用的 ComfyUI CUDA 环境不适配您的显卡或无法正常运作，可直接点击下方「切换到软件独立 CUDA 环境」，安装并切换到我们自己匹配的独立 CUDA 环境（不会修改原有 ComfyUI）。"
+        ),
+        "env_switched_managed_ready": "已切换到软件自带独立 CUDA 运行环境（{summary}）。",
+        "cuda_err_switch_hint": (
+            "提示：当前 Python/CUDA 环境与本机显卡架构可能不适配。建议打开「设置 → 运行环境」，"
+            "点击「切换到软件独立 CUDA 环境」以安装并使用匹配您显卡的官方 CUDA 环境。"
+        ),
+        "env_note": "全部采用官方直链下载配置：\n• Python 3.12 官方嵌入式环境: https://www.python.org/ftp/python/3.12.9/\n• PyTorch 官方仓库: https://download.pytorch.org/whl/ (cu118 / cu124 / cu126 / cu128 / cu130 / cpu)\n• HuggingFace Transformers 依赖: https://pypi.org/simple/\n可复用 ComfyUI / SD WebUI / Conda；若 CUDA 核函数不适配，请点击「切换到软件独立 CUDA 环境」。",
         "lbl_language": "界面语言 (Language):",
         "lbl_theme": "界面主题 (Theme):",
         "theme_opt_dark": "深色 · 曜石黑（默认）",
@@ -540,7 +570,7 @@ STRINGS = {
 
         # Wizard
         "wiz_title": "欢迎使用 Picture2SVG — 新手配置教程",
-        "wiz_intro": "<b>Picture2SVG</b> 采用轻量单文件架构（仅 ~55 MB）。为了让软件安装包足够小巧，<b>Python + PyTorch 推理环境</b>与 <b>Baidu Unlimited-SVG 模型权重 (6.67 GB)</b> 均支持在软件设置中根据你的电脑配置，直接从官方仓库按需下载到任意磁盘。<br><br><b>新手两步配置指引：</b><br>1. <b>配置运行环境</b>：如果你是 N 卡电脑，选择 <i>NVIDIA CUDA 12.4 官方环境</i>；如果没有 N 卡，选择 <i>CPU 官方环境</i>，一键从 <code>python.org</code> 与 <code>download.pytorch.org</code> 下载配置。<br>2. <b>配置模型权重</b>：从 Hugging Face 官方 / 镜像或 ModelScope 下载 <code>baidu/Unlimited-SVG</code>。<br>3. 打开图片，点击<b>「开始拆分」</b>即可！",
+        "wiz_intro": "<b>Picture2SVG</b> 采用轻量单文件架构（仅 ~66 MB）。为了让软件安装包足够小巧，<b>Python + PyTorch 推理环境</b>与 <b>Baidu Unlimited-SVG 模型权重 (6.67 GB)</b> 均支持在软件设置中根据你的电脑配置，直接从官方仓库按需下载到任意磁盘。<br><br><b>新手两步配置指引：</b><br>1. <b>配置运行环境</b>：自动检测复用本机 ComfyUI / AI 环境，或根据 N 卡型号/CPU 在设置中一键从 <code>python.org</code> 与 <code>download.pytorch.org</code> 下载匹配版本。<br>2. <b>配置模型权重</b>：从 Hugging Face 官方 / 镜像或 ModelScope 下载 <code>baidu/Unlimited-SVG</code>。<br>3. 打开图片，点击<b>「开始拆分」</b>即可！",
         "wiz_scanning": "正在搜索本机已有的 ComfyUI / AI 环境与模型文件…",
         "wiz_btn_reuse": "直接使用本机 {label} 环境（PyTorch {torch} · {dev}），免下载 2.5 GB",
         "wiz_btn_found_model": "直接选用已发现的模型目录：{path}",
